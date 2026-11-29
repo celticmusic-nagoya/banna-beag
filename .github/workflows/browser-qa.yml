@@ -148,6 +148,10 @@ jobs:
               await page.locator('#gallery').scrollIntoViewIfNeeded();
               await page.locator('#gallery img').evaluateAll(imgs=>Promise.all(imgs.map(i=>{i.loading='eager';return i.decode()})));
               assert.equal(await page.locator('#gallery img').count(),3);
+              const frames=await page.locator('#gallery .gallery figure').evaluateAll(items=>items.map(i=>({top:i.getBoundingClientRect().top,margin:getComputedStyle(i).marginTop,fit:getComputedStyle(i.querySelector('img')).objectFit})));
+              assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
+              if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
+              else assert(frames[0].top<frames[1].top&&frames[1].top<frames[2].top,'gallery mobile order regression');
               assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
               assert.match(await page.locator('#session .session-visual figcaption').innerText(),/水彩調/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});

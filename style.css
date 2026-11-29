@@ -81,5 +81,10 @@ body{background:#f5f3e9;color:#263e30}header{max-width:1440px;margin:auto;paddin
 
 /* Watercolor art direction: source-based artwork, not documentary photos. */
 #gallery .art-note{font-size:.78rem;letter-spacing:.035em;color:#506253;margin-top:-.2rem;margin-bottom:1.5rem;line-height:1.7}
-#gallery .gallery figure{background:#f5efe3;padding:clamp(6px,1vw,12px);border:1px solid rgba(75,83,61,.16);box-shadow:0 6px 22px rgba(48,47,32,.055)}
-#gallery .gallery figcaption{padding:.7rem .15rem .25rem}
+#gallery .gallery{align-items:start;gap:clamp(1rem,2.5vw,2.5rem)}
+#gallery .gallery figure{margin:0;min-width:0;background:#f5efe3;padding:clamp(8px,1vw,14px);border:1px solid rgba(75,83,61,.16);box-shadow:0 6px 22px rgba(48,47,32,.055)}
+#gallery .gallery figure:nth-child(even){margin-top:0}
+#gallery .gallery figure img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#eee5d5}
+#gallery .gallery figcaption{padding:.75rem .15rem .25rem;border-bottom:0;letter-spacing:.045em}
+@media(max-width:700px){#gallery .gallery{grid-template-columns:minmax(0,1fr);max-width:540px;margin-inline:auto}}
+
