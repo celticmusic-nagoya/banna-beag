@@ -28,13 +28,15 @@ jobs:
                   p.parent.mkdir(exist_ok=True)
                   p.write_bytes(z.read(matches[0]))
           PY
-      - name: Generate SHA-pinned manual photo candidates
+      - name: Generate SHA-pinned watercolor photo candidates
         run: |
-          python3 -m pip install --user Pillow==11.3.0
-          python3 scripts/privacy_photos.py
+          python3 -m pip install --user Pillow==11.3.0 opencv-python-headless==4.11.0.86 numpy==2.2.6
+          python3 -m py_compile scripts/watercolor_candidate.py
+          python3 scripts/watercolor_candidate.py
+          python3 -c "import json; r=json.load(open('privacy-review.json')); assert len(r)==5 and all(x['review']=='watercolor_candidate_manual_review_required' for x in r)"
       - uses: actions/upload-artifact@v4
         with:
-          name: privacy-review
+          name: watercolor-review
           path: |
             privacy-review.json
             assets/*.webp
@@ -84,7 +86,7 @@ jobs:
                       '<picture><source media="(max-width:700px)" srcset="assets/street-performance-small.webp"><img src="assets/street-performance.webp"'
                   )
                   html = html.replace(
-                      'alt="街中でアイリッシュ音楽を演奏するBanna Beagの活動風景">',
+                      'alt="街中での演奏風景をもとにした水彩調イラスト">',
                       'alt="街中でアイリッシュ音楽を演奏するBanna Beagの活動風景"></picture>'
                   )
                   assert '<picture><source media="(max-width:700px)"' in html
@@ -146,6 +148,8 @@ jobs:
               await page.locator('#gallery').scrollIntoViewIfNeeded();
               await page.locator('#gallery img').evaluateAll(imgs=>Promise.all(imgs.map(i=>{i.loading='eager';return i.decode()})));
               assert.equal(await page.locator('#gallery img').count(),3);
+              assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
+              assert.match(await page.locator('#session .session-visual figcaption').innerText(),/水彩調/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
               assert.equal(await page.locator('#session .session-visual img').count(),1);
               assert.equal(await page.locator('#gallery img[src="assets/street-performance.webp"]').count(),0);

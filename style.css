@@ -78,3 +78,8 @@ body{background:#f5f3e9;color:#263e30}header{max-width:1440px;margin:auto;paddin
 
 /* Three distinct documentary moments; avoid repeating the session photograph. */
 @media(min-width:701px){#gallery .gallery{grid-template-columns:repeat(3,minmax(0,1fr))}#gallery .gallery figure{grid-column:auto;grid-row:auto;min-width:0}#gallery .gallery img{width:100%;aspect-ratio:4/3;object-fit:cover}}
+
+/* Watercolor art direction: source-based artwork, not documentary photos. */
+#gallery .art-note{font-size:.78rem;letter-spacing:.035em;color:#506253;margin-top:-.2rem;margin-bottom:1.5rem;line-height:1.7}
+#gallery .gallery figure{background:#f5efe3;padding:clamp(6px,1vw,12px);border:1px solid rgba(75,83,61,.16);box-shadow:0 6px 22px rgba(48,47,32,.055)}
+#gallery .gallery figcaption{padding:.7rem .15rem .25rem}
