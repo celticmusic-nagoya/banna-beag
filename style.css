@@ -106,3 +106,24 @@ h1,h2,h3{text-wrap:balance}
 .community-cta{line-height:1.5}
 @media(max-width:900px){#about,#session{display:block}#about h2,#session h2{margin:.3em 0 .65em}#session .session-intro{margin-bottom:1.3rem}#session .session-visual{max-width:620px}#session .columns{max-width:720px}#events .event-feature{gap:1.5rem}}
 @media(max-width:420px){.hero h1{font-size:clamp(2.6rem,11.5vw,4.5rem)}#session h2{font-size:clamp(2.5rem,11vw,3rem)}.community-cta{padding:.85rem .9rem;font-size:.9rem}.hero .lead{letter-spacing:.025em}}
+
+/* Wider editorial measure, purposeful paragraph breaks and desktop-only section guide. */
+.section{padding-inline:max(5vw,calc((100vw - 1240px)/2))}
+#about{column-gap:clamp(2rem,4vw,4.5rem)}
+#about p:not(.eyebrow){max-width:none}
+#join .join-intro{max-width:940px;margin:1.5rem auto 0;font-size:1.08rem;line-height:1.85;text-wrap:balance}
+#join .join-intro p{margin:.25rem 0}
+#join .community-invite{max-width:760px;margin:2rem auto;padding:clamp(1.25rem,3.5vw,3rem)}
+#join .community-invite h3{margin:.75rem 0 1.1rem}
+#join .community-invite p:not(.eyebrow){margin:.6rem 0 1rem}
+.section-guide{display:none}
+@media(min-width:1600px) and (min-height:580px){
+ .section-guide.is-visible{display:block;position:fixed;z-index:3;right:18px;top:50%;transform:translateY(-50%);width:134px;padding:14px 12px;background:#f5f3e9;color:#263e30;border:1px solid #a4b18c;box-shadow:0 6px 24px #263e3012}
+ .section-guide .guide-label{font-size:.65rem;letter-spacing:.16em;margin:0 0 .5rem;font-weight:700}
+ .section-guide nav{display:grid;gap:0}
+ .section-guide nav a{display:flex;gap:8px;align-items:center;min-height:38px;padding:4px 5px;font-size:.81rem;border-left:2px solid transparent}
+ .section-guide nav a span{font:italic .75rem Georgia,serif;color:#536b43}
+ .section-guide nav a[aria-current=location]{border-color:#536b43;background:#dce3c5;font-weight:700}
+ .section-guide .guide-top{display:flex;align-items:center;justify-content:space-between;min-height:44px;font-size:.72rem;text-decoration:none;border-top:1px solid #a4b18c;margin-top:.5rem}
+}
+@media(max-width:700px){#join .join-intro{font-size:1rem;text-wrap:pretty}#join .community-invite{margin-top:1.5rem}#join .community-invite h3{text-wrap:balance}}
