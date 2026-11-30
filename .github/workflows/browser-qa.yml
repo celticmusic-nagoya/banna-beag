@@ -142,7 +142,7 @@ jobs:
           const assert=require('node:assert/strict');
           (async()=>{
             const browser=await chromium.launch();
-            for(const width of [320,375,390,600,700,701,768,900,901,1024,1440]){
+            for(const width of [320,375,390,480,600,700,701,768,900,901,1024,1440,1920]){
               const page=await browser.newPage({viewport:{width,height:900}});
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
               const response=await page.goto('http://localhost:8765/');
@@ -152,6 +152,27 @@ jobs:
               assert.equal(await page.locator('#about').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
               assert.equal(await page.locator('#session').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
               assert.equal(await page.locator('.event-venue').count(),2);
+              assert.equal(await page.locator('.festival-pass a').count(),3);
+              assert.equal(await page.locator('#join .join-intro p').count(),2);
+              assert(await page.locator('#join .join-intro p').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2)));
+              if(width===390||width===1440){
+                const trigger=page.locator('.fairy-trigger');
+                await trigger.scrollIntoViewIfNeeded();
+                await trigger.click();
+                await page.locator('.fairy-scene').waitFor({state:'attached'});
+                assert.equal(await page.locator('.fairy-scene svg').count(),1);
+                assert.equal(await page.locator('.fairy-layer').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
+                assert.equal(await page.locator('.fairy-scene').evaluate(e=>getComputedStyle(e).animationName),'fairy-hop');
+                await page.waitForTimeout(260);
+                await page.screenshot({path:'screenshots/fairy-'+width+'.png'});
+                await page.locator('.fairy-scene').waitFor({state:'detached'});
+                await page.emulateMedia({reducedMotion:'reduce'});
+                await trigger.focus();await page.keyboard.press('Enter');
+                assert.equal(await page.locator('.fairy-scene').evaluate(e=>getComputedStyle(e).animationName),'none');
+                await page.locator('.fairy-scene').waitFor({state:'detached'});
+                await page.emulateMedia({reducedMotion:'no-preference'});
+                await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+              }
               assert(await page.locator('h1,h2,h3,#about p,.community-cta').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')),'Text overflow regression');
               assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'favicon.svg');
               const favicon=await page.request.get('http://localhost:8765/favicon.svg');
