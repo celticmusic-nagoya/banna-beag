@@ -161,6 +161,12 @@ jobs:
                 await trigger.click();
                 await page.locator('.fairy-scene').waitFor({state:'attached'});
                 assert.equal(await page.locator('.fairy-scene svg').count(),1);
+                assert.equal(await page.locator('.fairy-scene .fairy-leg').count(),2);
+                assert.equal(await page.locator('.fairy-scene .fairy-arm').count(),2);
+                assert.equal(await page.locator('.fairy-scene .fairy-grip').count(),1);
+                assert.equal(await page.locator('.fairy-scene .fairy-whistle circle').count(),6);
+                assert(await page.locator('.fairy-scene svg').evaluate(svg=>{const a=svg.getBBox(),v=svg.viewBox.baseVal;return a.x>=v.x&&a.y>=v.y&&a.x+a.width<=v.width&&a.y+a.height<=v.height}),'Mascot artwork exceeds viewBox');
+                assert.deepEqual(await page.locator('.fairy-scene .fairy-leg').evaluateAll(legs=>legs.map(l=>getComputedStyle(l).transformOrigin)),['47px 108px','73px 108px']);
                 assert.equal(await page.locator('.fairy-layer').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
                 assert.equal(await page.locator('.fairy-scene').evaluate(e=>getComputedStyle(e).animationName),'fairy-hop');
                 await page.waitForTimeout(260);
