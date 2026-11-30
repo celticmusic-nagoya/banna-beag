@@ -142,7 +142,7 @@ jobs:
           const assert=require('node:assert/strict');
           (async()=>{
             const browser=await chromium.launch();
-            for(const width of [320,375,390,480,600,700,701,768,900,901,1024,1440,1920]){
+            for(const width of [320,360,375,390,480,481,600,700,701,768,900,901,1024,1440,1920]){
               const page=await browser.newPage({viewport:{width,height:900}});
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
               const response=await page.goto('http://localhost:8765/');
@@ -168,7 +168,9 @@ jobs:
                 assert(await page.locator('.fairy-scene svg').evaluate(svg=>{const a=svg.getBBox(),v=svg.viewBox.baseVal;return a.x>=v.x&&a.y>=v.y&&a.x+a.width<=v.width&&a.y+a.height<=v.height}),'Mascot artwork exceeds viewBox');
                 assert.deepEqual(await page.locator('.fairy-scene .fairy-leg').evaluateAll(legs=>legs.map(l=>getComputedStyle(l).transformOrigin)),['47px 108px','73px 108px']);
                 assert.equal(await page.locator('.fairy-layer').evaluate(e=>getComputedStyle(e).pointerEvents),'none');
-                assert.equal(await page.locator('.fairy-scene').evaluate(e=>getComputedStyle(e).animationName),'fairy-hop');
+                assert.equal(await page.locator('.fairy-scene').evaluate(e=>getComputedStyle(e).animationName),'fairy-stage-hop');
+                assert.equal(await page.locator('.fairy-stage .fairy-scene').count(),1);
+                assert(await page.locator('.fairy-stage').evaluate(e=>{const a=e.getBoundingClientRect(),b=document.querySelector('.social-links').getBoundingClientRect(),c=document.querySelector('.fairy-trigger').getBoundingClientRect();const separated=(x,y)=>x.right<=y.left+1||y.right<=x.left+1||x.bottom<=y.top+1||y.bottom<=x.top+1;return separated(a,b)&&separated(a,c)}),'Mascot stage overlaps controls');
                 await page.waitForTimeout(260);
                 await page.screenshot({path:'screenshots/fairy-'+width+'.png'});
                 await page.locator('.fairy-scene').waitFor({state:'detached'});
@@ -188,6 +190,12 @@ jobs:
               assert.equal(hero.status(),200);
               assert(await page.evaluate(async()=>{const i=new Image();i.src='assets/hero-session.webp';await i.decode();return i.naturalWidth>0}));
               assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+              if(width<=480){
+                const links=await page.locator('header nav a').evaluateAll(els=>els.map(e=>{const r=e.getBoundingClientRect();return {y:Math.round(r.y),h:r.height,w:r.width}}));
+                assert.equal(links.length,6);
+                assert.equal(new Set(links.map(r=>r.y)).size,2,'narrow navigation must have two rows');
+                assert(links.every(r=>r.h>=44&&r.w>=44),'narrow navigation tap targets too small');
+              }
               assert(await page.evaluate(async()=>{const i=new Image();i.src='assets/hero-session-mobile.webp';await i.decode();return i.naturalWidth>0}));
               for(const id of ['about','session','events','join'])assert.equal(await page.locator('#'+id).count(),1);
               assert.equal(await page.locator('time').count(),2);
