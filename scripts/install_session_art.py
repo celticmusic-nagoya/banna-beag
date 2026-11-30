@@ -27,7 +27,7 @@ def install(root=Path('.')):
             images[name]=data
     html_path=root/'index.html'
     html=html_path.read_text(encoding='utf-8')
-    figure='<figure class="session-visual"><img src="assets/session-art-1080.webp" srcset="assets/session-art-480.webp 480w, assets/session-art-720.webp 720w, assets/session-art-1080.webp 1080w" sizes="(max-width:700px) 88vw, 520px" width="1080" height="810" loading="lazy" decoding="async" alt="ハープやフィドルを囲むアイリッシュセッションの水彩イラスト"><figcaption>IRISH MUSIC IN NAGOYA <span>AI生成の水彩イメージ・活動写真ではありません</span></figcaption></figure>'
+    figure='<figure class="session-visual"><img src="assets/session-art-1080.webp" srcset="assets/session-art-480.webp 480w, assets/session-art-720.webp 720w, assets/session-art-1080.webp 1080w" sizes="(max-width:700px) 88vw, 520px" width="1080" height="810" loading="lazy" decoding="async" alt="ハープやフィドルを囲むアイリッシュセッションの水彩イラスト"><figcaption>IRISH MUSIC IN NAGOYA <span>イメージイラスト（AI生成・実際の活動写真ではありません）</span></figcaption></figure>'
     html,n=re.subn(r'<figure class="session-visual">.*?</figure>',lambda _:figure,html,flags=re.S)
     assert n==1,'Session figure missing or ambiguous'
     assets=root/'assets'

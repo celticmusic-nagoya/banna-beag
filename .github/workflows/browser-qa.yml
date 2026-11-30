@@ -34,6 +34,19 @@ jobs:
           python3 -m py_compile scripts/watercolor_candidate.py
           python3 scripts/watercolor_candidate.py
           python3 -c "import json; r=json.load(open('privacy-review.json')); assert len(r)==5 and all(x['review']=='watercolor_candidate_manual_review_required' for x in r)"
+      - name: Verify complete outdoor photo composition
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from PIL import Image
+          record=next(x for x in json.loads(Path('privacy-review.json').read_text()) if x['file']=='outdoor-community.webp')
+          assert record['crop_applied'] is False
+          assert record['source_size']==record['size']==[1600,902], record
+          with Image.open('assets/outdoor-community.webp') as im:
+              assert im.size==(1600,902)
+          print('OUTDOOR_FULL_FRAME_VERIFIED: 1600x902; no crop')
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: watercolor-review
@@ -153,6 +166,12 @@ jobs:
               await page.locator('#gallery').scrollIntoViewIfNeeded();
               await page.locator('#gallery img').evaluateAll(imgs=>Promise.all(imgs.map(i=>{i.loading='eager';return i.decode()})));
               assert.equal(await page.locator('#gallery img').count(),3);
+              const outdoor=page.locator('#gallery img[src="assets/outdoor-community.webp"]');
+              assert.equal(await outdoor.count(),1);
+              assert.equal(await outdoor.getAttribute('width'),'1600');
+              assert.equal(await outdoor.getAttribute('height'),'902');
+              assert(await outdoor.evaluate(i=>Math.abs(i.naturalWidth/i.naturalHeight-1600/902)<0.015&&getComputedStyle(i).objectFit==='contain'),'outdoor photo must retain original composition');
+              assert.match(await outdoor.locator('..').locator('figcaption').innerText(),/公園でのひとこま/);
               assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
               const artRegistered=require('node:fs').existsSync('session-art.zip');
               assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),artRegistered?/水彩イラスト/:/水彩調/);
