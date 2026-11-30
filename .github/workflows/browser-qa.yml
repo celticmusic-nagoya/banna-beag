@@ -142,7 +142,7 @@ jobs:
           const assert=require('node:assert/strict');
           (async()=>{
             const browser=await chromium.launch();
-            for(const width of [320,375,390,600,700,701,768,900,901,1024,1440]){
+            for(const width of [320,375,390,600,700,701,768,900,901,1024,1440,1599,1600,1920]){
               const page=await browser.newPage({viewport:{width,height:900}});
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
               const response=await page.goto('http://localhost:8765/');
@@ -152,6 +152,18 @@ jobs:
               assert.equal(await page.locator('#about').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
               assert.equal(await page.locator('#session').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
               assert.equal(await page.locator('.event-venue').count(),2);
+              assert.equal(await page.locator('#join .join-intro p').count(),2);
+              assert(await page.locator('#join .join-intro p').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2)),'Join copy overflow');
+              assert.equal(await page.locator('.section-guide nav a').count(),5);
+              await page.locator('#join').scrollIntoViewIfNeeded();
+              if(width>=1600){
+                await page.waitForFunction(()=>document.querySelector('.section-guide').classList.contains('is-visible'));
+                assert(await page.locator('.section-guide').isVisible());
+                assert(await page.evaluate(()=>{const guide=document.querySelector('.section-guide').getBoundingClientRect(),p=document.querySelector('#join .join-intro').getBoundingClientRect();return guide.left>p.right&&guide.right<=innerWidth}),'Desktop guide overlaps content');
+                await page.locator('.section-guide a[href="#about"]').click();
+                await page.waitForFunction(()=>document.querySelector('.section-guide a[href="#about"]').getAttribute('aria-current')==='location');
+              }else assert(!(await page.locator('.section-guide').isVisible()),'Guide must not take narrow viewport space');
+              await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
               assert(await page.locator('h1,h2,h3,#about p,.community-cta').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')),'Text overflow regression');
               assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'favicon.svg');
               const favicon=await page.request.get('http://localhost:8765/favicon.svg');
