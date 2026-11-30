@@ -261,12 +261,35 @@ jobs:
           path: release/
           if-no-files-found: error
 
-      - name: Lighthouse mobile audit
+      - name: Lighthouse mobile audit (three cold measurements)
         run: |
           mkdir -p lighthouse
           python3 -m http.server 8766 --directory release &
-          npx --yes lighthouse@12.6.0 http://localhost:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=lighthouse/mobile.json --only-categories=performance,accessibility,best-practices,seo
-          node -e 'const r=require("./lighthouse/mobile.json");for(const [k,v] of Object.entries(r.categories))console.log(k,Math.round(v.score*100))'
+          for sample in 1 2 3; do
+            npx --yes lighthouse@12.6.0 http://localhost:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="lighthouse/sample-${sample}.json" --only-categories=performance,accessibility,best-practices,seo
+          done
+          python3 - <<'PY'
+          import hashlib, json, shutil
+          from pathlib import Path
+          root=Path('lighthouse')
+          reports=[]
+          thresholds={'performance':90,'accessibility':95,'best-practices':95,'seo':95}
+          for i in range(1,4):
+              path=root/f'sample-{i}.json'
+              report=json.loads(path.read_text())
+              scores={k:report['categories'][k]['score']*100 for k in thresholds}
+              audits=report['audits']
+              reports.append({'sample':i,'scores':scores,'tbt_ms':audits['total-blocking-time']['numericValue'],'lcp_ms':audits['largest-contentful-paint']['numericValue']})
+              print(f'sample {i}: {scores}; TBT={reports[-1]["tbt_ms"]:.0f} ms')
+          median=sorted(reports,key=lambda x:(x['scores']['performance'],x['sample']))[1]
+          shutil.copyfile(root/f'sample-{median["sample"]}.json',root/'mobile.json')
+          manifest_sha=hashlib.sha256(Path('release/SHA256SUMS.txt').read_bytes()).hexdigest()
+          (root/'samples.json').write_text(json.dumps({'method':'median of three independent cold audits','release_manifest_sha256':manifest_sha,'representative_sample':median['sample'],'samples':reports},indent=2))
+          for k,v in median['scores'].items(): print(k,round(v))
+          assert median['scores']['performance']>=thresholds['performance'], 'Median performance below release threshold'
+          for k in ('accessibility','best-practices','seo'):
+              assert all(x['scores'][k]>=thresholds[k] for x in reports), f'{k}: sample below release threshold'
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
