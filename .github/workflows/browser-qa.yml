@@ -42,6 +42,7 @@ jobs:
           from PIL import Image
           record=next(x for x in json.loads(Path('privacy-review.json').read_text()) if x['file']=='outdoor-community.webp')
           assert record['crop_applied'] is False
+          assert record['wash_resolution']==220 and record['local_face_masks'] is False, record
           assert record['source_size']==record['size']==[1600,902], record
           with Image.open('assets/outdoor-community.webp') as im:
               assert im.size==(1600,902)
@@ -171,7 +172,8 @@ jobs:
               assert.equal(await outdoor.getAttribute('width'),'1600');
               assert.equal(await outdoor.getAttribute('height'),'902');
               assert(await outdoor.evaluate(i=>Math.abs(i.naturalWidth/i.naturalHeight-1600/902)<0.015&&getComputedStyle(i).objectFit==='contain'),'outdoor photo must retain original composition');
-              assert.match(await outdoor.locator('..').locator('figcaption').innerText(),/公園でのひとこま/);
+              assert.match(await outdoor.locator('..').locator('figcaption').innerText(),/マルシェでのひとこま/);
+              assert.match(await outdoor.getAttribute('alt'),/マルシェ/);
               assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
               const artRegistered=require('node:fs').existsSync('session-art.zip');
               assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),artRegistered?/水彩イラスト/:/水彩調/);

@@ -23,10 +23,14 @@ def process(root=Path('assets'), report=Path('privacy-review.json')):
         if crop: im=im.crop((0,0,round(im.width*crop),im.height))
         a=np.asarray(im); h,w=a.shape[:2]
         # Whole-frame colour simplification; no local face masks or synthetic figures.
-        scale=min(1,(480 if name=="hero-session.webp" else 300)/max(h,w)); size=(max(1,round(w*scale)),max(1,round(h*scale)))
+        # The close foreground portrait in the marche frame needs a slightly softer
+        # whole-image wash. Keep the same palette, grain and method as the gallery.
+        resolution=480 if name=="hero-session.webp" else 220 if name=="outdoor-community.webp" else 300
+        sigma=60 if name=="outdoor-community.webp" else 55
+        scale=min(1,resolution/max(h,w)); size=(max(1,round(w*scale)),max(1,round(h*scale)))
         small=cv2.resize(a,size,interpolation=cv2.INTER_AREA)
-        wash=cv2.bilateralFilter(small,9,55,8)
-        wash=cv2.bilateralFilter(wash,7,45,5)
+        wash=cv2.bilateralFilter(small,9,sigma,8)
+        wash=cv2.bilateralFilter(wash,7,49.2 if name=="outdoor-community.webp" else 45,5)
         wash=cv2.resize(wash,(w,h),interpolation=cv2.INTER_CUBIC).astype(np.float32)
         # Muted pigments, warm paper, fine deterministic grain; no dark outline.
         light=wash.mean(axis=2,keepdims=True)
@@ -35,6 +39,6 @@ def process(root=Path('assets'), report=Path('privacy-review.json')):
         grain=rng.normal(0,1.8,(h,w,1)).astype(np.float32)
         result=wash*.91+np.array([250,242,224],np.float32)*.09+grain
         Image.fromarray(np.clip(result,0,255).astype(np.uint8)).save(p,'WEBP',quality=83,method=6)
-        records.append(dict(file=name,source_sha256=before,derivative_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),size=[w,h],source_size=source_size,crop_applied=bool(crop),review='watercolor_candidate_manual_review_required',anonymization_guaranteed=False))
+        records.append(dict(file=name,source_sha256=before,derivative_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),size=[w,h],source_size=source_size,crop_applied=bool(crop),wash_resolution=resolution,local_face_masks=False,review='watercolor_candidate_manual_review_required',anonymization_guaranteed=False))
     report.write_text(json.dumps(records,indent=2)); print(json.dumps(records))
 if __name__=='__main__': process()
