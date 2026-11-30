@@ -154,6 +154,7 @@ jobs:
               assert.equal(await page.locator('.event-venue').count(),2);
               assert.equal(await page.locator('.festival-pass a').count(),3);
               assert.equal(await page.locator('.irish-motif').count(),6);
+              assert(await page.locator('.motif-label .phrase').evaluateAll(nodes=>nodes.length===8&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap'&&n.getBoundingClientRect().width<=n.parentElement.clientWidth+1)), 'Cultural label Japanese phrase wrapping');
               assert(await page.locator('.irish-motif').evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect();return r.width>=44&&r.height>=44&&n.scrollWidth<=n.clientWidth+2})), 'Cultural motif tap targets or layout');
               if(width===390||width===1440){
                 const motifs=page.locator('.irish-motif');

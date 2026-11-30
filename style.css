@@ -168,7 +168,7 @@ h1,h2,h3{text-wrap:balance}
 .motif-medallion{width:min(100%,122px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:1px solid #bcae88;background:#f7f0e2;position:relative;overflow:hidden}
 .motif-medallion::after{content:"";position:absolute;inset:4px;border-radius:50%;border:1px dashed #c7b58b;pointer-events:none}
 .motif-art{display:block;width:88%;height:88%;overflow:visible;transform-origin:center 78%}
-.motif-label{font-weight:700;font-size:clamp(.75rem,1.25vw,.92rem);margin-top:.5rem;line-height:1.45;overflow-wrap:anywhere}
+.motif-label{font-weight:700;font-size:clamp(.75rem,1.25vw,.92rem);margin-top:.5rem;line-height:1.45;max-width:100%;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;min-height:2.9em;overflow-wrap:normal}
 .irish-motif small{font-size:.63rem;letter-spacing:.095em;font-weight:600;color:#5f6951;text-align:center}
 .irish-motif:focus-visible{outline:2px solid #795d33;outline-offset:3px}.irish-motif:hover .motif-medallion,.irish-motif.is-playing .motif-medallion{background:#e9edda;border-color:#78915c}
 .irish-motif.is-playing .motif-art{animation:motif-pop 1s ease-in-out both}
@@ -189,3 +189,6 @@ h1,h2,h3{text-wrap:balance}
 @media(max-width:850px){.irish-motif-grid{grid-template-columns:repeat(3,minmax(0,1fr));max-width:520px;gap:.85rem .55rem}.motif-medallion{width:min(100%,106px)}}
 @media(max-width:375px){.irish-details{padding-inline:4vw}.irish-motif small{font-size:.56rem;letter-spacing:.035em}.motif-label{font-size:.72rem}}
 @media(prefers-reduced-motion:reduce){.irish-motif,.irish-motif *{animation:none!important;transition:none!important}}
+
+@media(max-width:850px){.motif-label{font-size:.79rem}.motif-label .phrase{white-space:nowrap}}
+@media(max-width:375px){.motif-label{font-size:.72rem}}
