@@ -127,6 +127,10 @@ jobs:
               const response=await page.goto('http://localhost:8765/');
               assert.equal(response.status(),200);
               assert.equal(await page.locator('h1').count(),1);
+              assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'favicon.svg');
+              const favicon=await page.request.get('http://localhost:8765/favicon.svg');
+              assert.equal(favicon.status(),200);
+              assert.match(favicon.headers()['content-type'],/image\/svg\+xml/);
               const hero=await page.request.get('http://localhost:8765/assets/hero-session.webp');
               assert.equal(hero.status(),200);
               assert(await page.evaluate(async()=>{const i=new Image();i.src='assets/hero-session.webp';await i.decode();return i.naturalWidth>0}));
@@ -187,10 +191,10 @@ jobs:
       - name: Assemble release candidate without publishing
         run: |
           mkdir -p release/assets
-          cp index.html style.css robots.txt sitemap.xml christmas-2026*.webp release/
+          cp index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp release/
           cp assets/*.webp release/assets/
           cd release
-          sha256sum index.html style.css robots.txt sitemap.xml christmas-2026*.webp assets/*.webp > SHA256SUMS.txt
+          sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp assets/*.webp > SHA256SUMS.txt
       - name: Verify release integrity
         run: |
           cd release
