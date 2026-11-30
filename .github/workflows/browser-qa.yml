@@ -142,12 +142,17 @@ jobs:
           const assert=require('node:assert/strict');
           (async()=>{
             const browser=await chromium.launch();
-            for(const width of [320,390,768,1440]){
+            for(const width of [320,375,390,600,700,701,768,900,901,1024,1440]){
               const page=await browser.newPage({viewport:{width,height:900}});
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
               const response=await page.goto('http://localhost:8765/');
               assert.equal(response.status(),200);
               assert.equal(await page.locator('h1').count(),1);
+              assert(await page.locator('#about .phrase').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap'&&n.getBoundingClientRect().width<=n.parentElement.clientWidth)),'Japanese phrase wrapping regression');
+              assert.equal(await page.locator('#about').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
+              assert.equal(await page.locator('#session').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
+              assert.equal(await page.locator('.event-venue').count(),2);
+              assert(await page.locator('h1,h2,h3,#about p,.community-cta').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')),'Text overflow regression');
               assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'favicon.svg');
               const favicon=await page.request.get('http://localhost:8765/favicon.svg');
               assert.equal(favicon.status(),200);
