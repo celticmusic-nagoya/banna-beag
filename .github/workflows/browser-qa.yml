@@ -42,7 +42,10 @@ jobs:
           from PIL import Image
           record=next(x for x in json.loads(Path('privacy-review.json').read_text()) if x['file']=='outdoor-community.webp')
           assert record['crop_applied'] is False
-          assert record['wash_resolution']==220 and record['local_face_masks'] is False, record
+          assert record['wash_resolution']==260 and record['local_face_masks'] is False, record
+          records=json.loads(Path('privacy-review.json').read_text())
+          assert {x['file']:x['wash_resolution'] for x in records}=={'hero-session.webp':720,'community.webp':420,'festival.webp':420,'outdoor-community.webp':260,'street-performance.webp':420}
+          assert all(x['detail_profile']=='medium_scale_v2' and x['source_size']==x['size'] and not x['crop_applied'] for x in records)
           assert record['source_size']==record['size']==[1600,902], record
           with Image.open('assets/outdoor-community.webp') as im:
               assert im.size==(1600,902)
@@ -62,8 +65,8 @@ jobs:
           from pathlib import Path
           p=Path('assets/hero-session.webp')
           with Image.open(p) as im:
-              im.thumbnail((840,840), Image.Resampling.LANCZOS)
-              im.save('assets/hero-session-mobile.webp',quality=67,method=6)
+              im.thumbnail((1080,1080), Image.Resampling.LANCZOS)
+              im.save('assets/hero-session-mobile.webp',quality=78,method=6)
           print('Hero bytes:',p.stat().st_size,Path('assets/hero-session-mobile.webp').stat().st_size)
           PY
           python3 - <<'PY'
@@ -87,7 +90,7 @@ jobs:
                   original_width, original_height = image.size
                   image.thumbnail((720, 720), Image.Resampling.LANCZOS)
                   small_width = image.width
-                  image.save(output, 'WEBP', quality=68, method=6)
+                  image.save(output, 'WEBP', quality=79, method=6)
               src = 'src="assets/' + name + '.webp"'
               sizes = '(max-width:700px) 88vw, 520px' if name == 'street-performance' else '(max-width:700px) min(calc(88vw - 28px), 510px), min(27vw, 330px)'
               responsive = (' width="' + str(original_width) + '" height="' + str(original_height) + '" srcset="assets/' + name + '-small.webp ' + str(small_width) +
