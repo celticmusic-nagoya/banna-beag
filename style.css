@@ -159,3 +159,33 @@ h1,h2,h3{text-wrap:balance}
 .festival-edition #join .social-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.65rem;max-width:460px;margin-inline:auto}
 .festival-edition #join .social-links a{min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;padding:.7rem .35rem;line-height:1.4;font-size:clamp(.8rem,2.8vw,1rem);white-space:nowrap}
 @media(max-width:600px){.festival-edition #join .community-invite h3{line-height:1.65;text-wrap:normal}.community-name-en{display:block;margin-top:.25rem}.festival-edition #join .community-invite{padding:1.5rem}.festival-edition #join .community-invite .community-cta{font-size:.9rem;min-height:44px}}
+
+/* Original storybook cultural illustrations: local vector assets, no external network. */
+.irish-details{background:#eee6d3;color:var(--ink);padding:clamp(1.9rem,4vw,3.5rem) max(5vw,calc((100vw - 1240px)/2));border-block:1px solid #baa67c;text-align:center}
+.irish-details-intro .eyebrow{margin:0 0 .35rem;color:#526447}.irish-details-intro h2{font-size:clamp(1.5rem,3.2vw,2.35rem);font-weight:400;margin:.25rem 0 .5rem;line-height:1.5}.irish-details-intro>p:last-child{font-size:.9rem;margin:.25rem auto 1.5rem;max-width:620px;text-wrap:balance}
+.irish-motif-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(.35rem,1.3vw,1.2rem);max-width:1120px;margin:auto}
+.irish-motif{appearance:none;min-width:0;display:grid;justify-items:center;align-content:start;gap:.2rem;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;padding:.5rem .2rem;line-height:1.35;border-radius:4px}
+.motif-medallion{width:min(100%,122px);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:1px solid #bcae88;background:#f7f0e2;position:relative;overflow:hidden}
+.motif-medallion::after{content:"";position:absolute;inset:4px;border-radius:50%;border:1px dashed #c7b58b;pointer-events:none}
+.motif-art{display:block;width:88%;height:88%;overflow:visible;transform-origin:center 78%}
+.motif-label{font-weight:700;font-size:clamp(.75rem,1.25vw,.92rem);margin-top:.5rem;line-height:1.45;overflow-wrap:anywhere}
+.irish-motif small{font-size:.63rem;letter-spacing:.095em;font-weight:600;color:#5f6951;text-align:center}
+.irish-motif:focus-visible{outline:2px solid #795d33;outline-offset:3px}.irish-motif:hover .motif-medallion,.irish-motif.is-playing .motif-medallion{background:#e9edda;border-color:#78915c}
+.irish-motif.is-playing .motif-art{animation:motif-pop 1s ease-in-out both}
+.irish-motif.is-playing .motif-note,.irish-motif.is-playing .motif-glint{animation:motif-glimmer .8s ease-in-out both}
+.irish-motif.is-playing .motif-bow{animation:motif-bow .35s ease-in-out 3 alternate}
+.irish-motif.is-playing .motif-tipper{animation:motif-tipper .22s ease-in-out 4 alternate}
+.irish-motif.is-playing .motif-strings{animation:motif-strings .2s ease-in-out 5 alternate}
+.irish-motif.is-playing .dancer-leg{transform-box:view-box;animation:dancer-step .24s ease-in-out 4 alternate}
+.dancer-leg-left{transform-origin:51px 84px}.dancer-leg-right{transform-origin:69px 84px}.irish-motif.is-playing .dancer-leg-right{animation-direction:alternate-reverse}
+@keyframes motif-pop{0%,100%{transform:translateY(0) rotate(0)}25%{transform:translateY(-4px) rotate(-3deg)}50%{transform:translateY(-1px) rotate(2deg)}75%{transform:translateY(-3px) rotate(-1deg)}}
+@keyframes motif-glimmer{0%,100%{opacity:1}50%{opacity:.3;transform:translateY(-5px)}}
+@keyframes motif-bow{from{transform:rotate(19deg) translateY(-3px);transform-origin:86px 62px}to{transform:rotate(19deg) translateY(4px);transform-origin:86px 62px}}
+@keyframes motif-tipper{from{transform:rotate(-39deg);transform-origin:85px 64px}to{transform:rotate(-25deg);transform-origin:85px 64px}}
+@keyframes motif-strings{from{opacity:.5}to{opacity:1}}
+@keyframes dancer-step{from{transform:rotate(-8deg) translateY(0)}to{transform:rotate(7deg) translateY(-2px)}}
+.irish-motif.is-playing .motif-dancer{animation:dancer-hop .24s ease-in-out 4 alternate}
+@keyframes dancer-hop{from{transform:translateY(0)}to{transform:translateY(-4px)}}
+@media(max-width:850px){.irish-motif-grid{grid-template-columns:repeat(3,minmax(0,1fr));max-width:520px;gap:.85rem .55rem}.motif-medallion{width:min(100%,106px)}}
+@media(max-width:375px){.irish-details{padding-inline:4vw}.irish-motif small{font-size:.56rem;letter-spacing:.035em}.motif-label{font-size:.72rem}}
+@media(prefers-reduced-motion:reduce){.irish-motif,.irish-motif *{animation:none!important;transition:none!important}}

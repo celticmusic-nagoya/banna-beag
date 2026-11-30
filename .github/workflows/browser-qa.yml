@@ -153,6 +153,28 @@ jobs:
               assert.equal(await page.locator('#session').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
               assert.equal(await page.locator('.event-venue').count(),2);
               assert.equal(await page.locator('.festival-pass a').count(),3);
+              assert.equal(await page.locator('.irish-motif').count(),6);
+              assert(await page.locator('.irish-motif').evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect();return r.width>=44&&r.height>=44&&n.scrollWidth<=n.clientWidth+2})), 'Cultural motif tap targets or layout');
+              if(width===390||width===1440){
+                const motifs=page.locator('.irish-motif');
+                await motifs.first().scrollIntoViewIfNeeded();
+                for(const motif of await motifs.all()){
+                  await motif.click();
+                  assert(await motif.evaluate(e=>e.classList.contains('is-playing')));
+                  assert.notEqual(await motif.locator('svg').evaluate(e=>getComputedStyle(e).animationName),'none');
+                  assert.equal(await page.locator('.irish-motif.is-playing').count(),1);
+                }
+                const dancer=page.locator('[data-motif="dancer"]');
+                assert.equal(await dancer.locator('.dancer-leg').count(),2);
+                assert.equal(await dancer.locator('.dancer-leg').first().evaluate(e=>getComputedStyle(e).animationName),'dancer-step');
+                await page.locator('.irish-motif.is-playing').waitFor({state:'detached'});
+                await page.emulateMedia({reducedMotion:'reduce'});
+                await motifs.first().focus();await page.keyboard.press('Enter');
+                assert.equal(await page.locator('.irish-motif.is-playing').count(),0);
+                assert.equal(await motifs.first().locator('svg').evaluate(e=>getComputedStyle(e).animationName),'none');
+                await page.emulateMedia({reducedMotion:'no-preference'});
+                await page.locator('.irish-details').screenshot({path:'screenshots/irish-details-'+width+'.png'});
+              }
               assert.equal(await page.locator('#join .join-intro p').count(),2);
               assert(await page.locator('.community-name-ja .phrase').evaluateAll(nodes=>nodes.length===3&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap')),'Community title word break');
               assert(await page.locator('#join .social-links a').evaluateAll(nodes=>{const r=nodes.map(n=>n.getBoundingClientRect());return r.length===3&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<2)}),'SNS links must stay in one accessible row');
