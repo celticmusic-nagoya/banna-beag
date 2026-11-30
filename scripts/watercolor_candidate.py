@@ -22,23 +22,22 @@ def process(root=Path('assets'), report=Path('privacy-review.json')):
         source_size=list(im.size)
         if crop: im=im.crop((0,0,round(im.width*crop),im.height))
         a=np.asarray(im); h,w=a.shape[:2]
-        # Whole-frame colour simplification; no local face masks or synthetic figures.
-        # The close foreground portrait in the marche frame needs a slightly softer
-        # whole-image wash. Keep the same palette, grain and method as the gallery.
-        resolution=480 if name=="hero-session.webp" else 220 if name=="outdoor-community.webp" else 300
-        sigma=60 if name=="outdoor-community.webp" else 55
+        # Medium-scale detail, not reconstructed fine facial texture.
+        # Preserve complete frames and avoid separate face masks or synthetic additions.
+        resolution=720 if name=="hero-session.webp" else 260 if name=="outdoor-community.webp" else 420
         scale=min(1,resolution/max(h,w)); size=(max(1,round(w*scale)),max(1,round(h*scale)))
         small=cv2.resize(a,size,interpolation=cv2.INTER_AREA)
-        wash=cv2.bilateralFilter(small,9,sigma,8)
-        wash=cv2.bilateralFilter(wash,7,49.2 if name=="outdoor-community.webp" else 45,5)
-        wash=cv2.resize(wash,(w,h),interpolation=cv2.INTER_CUBIC).astype(np.float32)
-        # Muted pigments, warm paper, fine deterministic grain; no dark outline.
+        wash=cv2.bilateralFilter(small,7,48,5)
+        wash=cv2.bilateralFilter(wash,5,39,3).astype(np.float32)
+        smooth=cv2.GaussianBlur(wash,(0,0),1.35)
+        wash=np.clip(wash+(wash-smooth)*.45,0,255)
+        wash=cv2.resize(wash,(w,h),interpolation=cv2.INTER_CUBIC)
         light=wash.mean(axis=2,keepdims=True)
-        wash=light+(wash-light)*.88
-        rng=np.random.default_rng(27)
-        grain=rng.normal(0,1.8,(h,w,1)).astype(np.float32)
-        result=wash*.91+np.array([250,242,224],np.float32)*.09+grain
-        Image.fromarray(np.clip(result,0,255).astype(np.uint8)).save(p,'WEBP',quality=83,method=6)
-        records.append(dict(file=name,source_sha256=before,derivative_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),size=[w,h],source_size=source_size,crop_applied=bool(crop),wash_resolution=resolution,local_face_masks=False,review='watercolor_candidate_manual_review_required',anonymization_guaranteed=False))
+        wash=light+(wash-light)*.96
+        wash=(wash-128)*1.045+128
+        grain=np.random.default_rng(27).normal(0,1.25,(h,w,1)).astype(np.float32)
+        result=wash*.94+np.array([250,242,224],np.float32)*.06+grain
+        Image.fromarray(np.clip(result,0,255).astype(np.uint8)).save(p,'WEBP',quality=85,method=6)
+        records.append(dict(file=name,source_sha256=before,derivative_sha256=hashlib.sha256(p.read_bytes()).hexdigest(),size=[w,h],source_size=source_size,crop_applied=bool(crop),wash_resolution=resolution,local_face_masks=False,detail_profile='medium_scale_v2',review='watercolor_candidate_manual_review_required',anonymization_guaranteed=False))
     report.write_text(json.dumps(records,indent=2)); print(json.dumps(records))
 if __name__=='__main__': process()
