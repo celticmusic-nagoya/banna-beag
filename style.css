@@ -106,3 +106,10 @@ h1,h2,h3{text-wrap:balance}
 .community-cta{line-height:1.5}
 @media(max-width:900px){#about,#session{display:block}#about h2,#session h2{margin:.3em 0 .65em}#session .session-intro{margin-bottom:1.3rem}#session .session-visual{max-width:620px}#session .columns{max-width:720px}#events .event-feature{gap:1.5rem}}
 @media(max-width:420px){.hero h1{font-size:clamp(2.6rem,11.5vw,4.5rem)}#session h2{font-size:clamp(2.5rem,11vw,3rem)}.community-cta{padding:.85rem .9rem;font-size:.9rem}.hero .lead{letter-spacing:.025em}}
+
+/* Narrow screens: six evenly spaced links, no accidental orphan line. */
+@media(max-width:480px){
+  header{gap:.75rem}
+  header nav{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 .4rem}
+  header nav a{min-height:44px;justify-content:center;white-space:nowrap;font-size:.82rem;border-bottom:1px solid rgba(38,62,48,.16)}
+}
