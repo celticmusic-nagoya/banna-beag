@@ -88,3 +88,7 @@ body{background:#f5f3e9;color:#263e30}header{max-width:1440px;margin:auto;paddin
 #gallery .gallery figcaption{padding:.75rem .15rem .25rem;border-bottom:0;letter-spacing:.045em}
 @media(max-width:700px){#gallery .gallery{grid-template-columns:minmax(0,1fr);max-width:540px;margin-inline:auto}}
 
+
+/* A direct path from session information to the existing community invitation. */
+#session .session-join-link{display:inline-flex;justify-self:start;align-items:center;gap:1.1rem;min-height:44px;margin-top:.65rem;font-weight:700;text-decoration:none;border-bottom:1px solid currentColor}
+#session .session-join-link:hover{text-decoration:underline}

@@ -172,6 +172,9 @@ jobs:
                 const ratio=await page.locator('#session .session-visual img').evaluate(img=>{const r=img.getBoundingClientRect();return r.width/r.height});
                 assert(Math.abs(ratio-4/3)<0.02,'illustration frame must match 4:3, without vertical letterboxing');
               }else if(width<=700)assert.equal(await page.locator('#session .session-visual img').evaluate(img=>img.currentSrc.split('/').pop()),'street-performance-small.webp');
+              const sessionJoin=page.locator('#session .session-join-link');
+              assert.equal(await sessionJoin.getAttribute('href'),'#join');
+              assert(await sessionJoin.isVisible());
               const recording=page.locator('#session .session-listen a');
               assert.equal(await recording.count(),1);
               assert.equal(await recording.getAttribute('href'),'https://www.instagram.com/reel/DbLmBXBSG2e/');
@@ -184,6 +187,9 @@ jobs:
                 assert.equal(await page.locator('.reel-mount blockquote.instagram-media').count(),1);
                 assert.equal(await page.locator('.reel-mount blockquote').getAttribute('data-instgrm-version'),'14');
                 await page.locator('script[src="https://www.instagram.com/embed.js"]').waitFor({state:"attached"});
+                await page.screenshot({path:'screenshots/session-video-open-390.png',fullPage:true});
+                await page.locator('.reel-player summary').click();
+                assert.equal(await page.locator('.reel-player').getAttribute('open'),null);
               }
               assert.equal(errors.length,0);
               await page.screenshot({path:'screenshots/home-'+width+'.png',fullPage:true});
