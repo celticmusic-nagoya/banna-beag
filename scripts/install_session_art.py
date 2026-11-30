@@ -35,7 +35,7 @@ def install(root=Path('.')):
     for name,data in images.items(): (assets/name).write_bytes(data)
     html_path.write_text(html,encoding='utf-8')
     css=root/'style.css'
-    css.write_text(css.read_text(encoding='utf-8')+'\n#session .session-visual img{aspect-ratio:4/3;object-fit:contain;background:#eee5d5}\n',encoding='utf-8')
+    css.write_text(css.read_text(encoding='utf-8')+'\n#session .session-visual img{width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#eee5d5}\n',encoding='utf-8')
     print('SESSION_ART_SHA_VERIFIED: 3/3; AI illustration label installed')
     return True
 
