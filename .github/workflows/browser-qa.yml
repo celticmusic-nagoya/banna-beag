@@ -28,6 +28,32 @@ jobs:
                   p.parent.mkdir(exist_ok=True)
                   p.write_bytes(z.read(matches[0]))
           PY
+      - name: Generate SHA-pinned watercolor photo candidates
+        run: |
+          python3 -m pip install --user Pillow==11.3.0 opencv-python-headless==4.11.0.86 numpy==2.2.6
+          python3 -m py_compile scripts/watercolor_candidate.py
+          python3 scripts/watercolor_candidate.py
+          python3 -c "import json; r=json.load(open('privacy-review.json')); assert len(r)==5 and all(x['review']=='watercolor_candidate_manual_review_required' for x in r)"
+      - name: Verify complete outdoor photo composition
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from PIL import Image
+          record=next(x for x in json.loads(Path('privacy-review.json').read_text()) if x['file']=='outdoor-community.webp')
+          assert record['crop_applied'] is False
+          assert record['wash_resolution']==220 and record['local_face_masks'] is False, record
+          assert record['source_size']==record['size']==[1600,902], record
+          with Image.open('assets/outdoor-community.webp') as im:
+              assert im.size==(1600,902)
+          print('OUTDOOR_FULL_FRAME_VERIFIED: 1600x902; no crop')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: watercolor-review
+          path: |
+            privacy-review.json
+            assets/*.webp
       - name: Generate mobile hero derivative
         run: |
           python3 -m pip install --user Pillow==11.3.0
@@ -36,14 +62,14 @@ jobs:
           from pathlib import Path
           p=Path('assets/hero-session.webp')
           with Image.open(p) as im:
-              im.thumbnail((960,960), Image.Resampling.LANCZOS)
-              im.save('assets/hero-session-mobile.webp',quality=78,method=6)
+              im.thumbnail((840,840), Image.Resampling.LANCZOS)
+              im.save('assets/hero-session-mobile.webp',quality=67,method=6)
           print('Hero bytes:',p.stat().st_size,Path('assets/hero-session-mobile.webp').stat().st_size)
           PY
           python3 - <<'PY'
           from pathlib import Path
           p=Path('style.css')
-          p.write_text(p.read_text()+'\n@media(max-width:700px){.photo-hero{background-image:linear-gradient(90deg,rgba(20,39,25,.85),rgba(20,39,25,.12)),url("assets/hero-session-mobile.webp")}}\n')
+          p.write_text(p.read_text()+'\n@media(max-width:700px){.photo-hero{background-image:linear-gradient(90deg,rgba(20,39,25,.94),rgba(20,39,25,.48)),url("assets/hero-session-mobile.webp")}}\n')
           p=Path('index.html')
           p.write_text(p.read_text().replace('<link rel="preload" as="image" href="assets/hero-session.webp" fetchpriority="high">','<link rel="preload" as="image" href="assets/hero-session.webp" media="(min-width:701px)" fetchpriority="high"><link rel="preload" as="image" href="assets/hero-session-mobile.webp" media="(max-width:700px)" fetchpriority="high">'))
           PY
@@ -58,14 +84,15 @@ jobs:
               source = Path('assets') / (name + '.webp')
               output = Path('assets') / (name + '-small.webp')
               with Image.open(source) as image:
-                  original_width = image.width
+                  original_width, original_height = image.size
                   image.thumbnail((720, 720), Image.Resampling.LANCZOS)
                   small_width = image.width
                   image.save(output, 'WEBP', quality=68, method=6)
               src = 'src="assets/' + name + '.webp"'
-              responsive = (' srcset="assets/' + name + '-small.webp ' + str(small_width) +
+              sizes = '(max-width:700px) 88vw, 520px' if name == 'street-performance' else '(max-width:700px) min(calc(88vw - 28px), 510px), min(27vw, 330px)'
+              responsive = (' width="' + str(original_width) + '" height="' + str(original_height) + '" srcset="assets/' + name + '-small.webp ' + str(small_width) +
                             'w, assets/' + name + '.webp ' + str(original_width) +
-                            'w" sizes="(max-width:700px) calc(100vw - 48px), 520px"')
+                            'w" sizes="' + sizes + '"')
               assert src in html, name
               html = html.replace(src, src + responsive)
               if name == 'street-performance':
@@ -74,10 +101,11 @@ jobs:
                       '<picture><source media="(max-width:700px)" srcset="assets/street-performance-small.webp"><img src="assets/street-performance.webp"'
                   )
                   html = html.replace(
-                      'alt="街中での演奏風景">',
-                      'alt="街中での演奏風景"></picture>'
+                      'alt="街中での演奏風景をもとにした水彩調イラスト">',
+                      'alt="街中での演奏風景をもとにした水彩調イラスト"></picture>'
                   )
                   assert '<picture><source media="(max-width:700px)"' in html
+                  assert html.count('<picture>') == html.count('</picture>')
 
               print(source.name, source.stat().st_size, '=>', output.name, output.stat().st_size)
           with Image.open('christmas-2026.webp') as image:
@@ -87,11 +115,11 @@ jobs:
           assert poster_src in html
           html = html.replace(poster_src, poster_src + ' srcset="christmas-2026-small.webp 760w, christmas-2026.webp 955w" sizes="(max-width:700px) min(calc(100vw - 48px), 440px), 500px"')
           html_path.write_text(html)
-          with Image.open('assets/hero-session.webp') as image:
-              image.thumbnail((840, 840), Image.Resampling.LANCZOS)
-              image.save('assets/hero-session-mobile.webp', 'WEBP', quality=67, method=6)
-          print('mobile hero bytes', Path('assets/hero-session-mobile.webp').stat().st_size)
           PY
+      - name: Install exact V8 session illustration if registered
+        run: |
+          python3 -m py_compile scripts/install_session_art.py
+          python3 scripts/install_session_art.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -117,6 +145,10 @@ jobs:
               const response=await page.goto('http://localhost:8765/');
               assert.equal(response.status(),200);
               assert.equal(await page.locator('h1').count(),1);
+              assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'favicon.svg');
+              const favicon=await page.request.get('http://localhost:8765/favicon.svg');
+              assert.equal(favicon.status(),200);
+              assert.match(favicon.headers()['content-type'],/image\/svg\+xml/);
               const hero=await page.request.get('http://localhost:8765/assets/hero-session.webp');
               assert.equal(hero.status(),200);
               assert(await page.evaluate(async()=>{const i=new Image();i.src='assets/hero-session.webp';await i.decode();return i.naturalWidth>0}));
@@ -124,11 +156,46 @@ jobs:
               assert(await page.evaluate(async()=>{const i=new Image();i.src='assets/hero-session-mobile.webp';await i.decode();return i.naturalWidth>0}));
               for(const id of ['about','session','events','join'])assert.equal(await page.locator('#'+id).count(),1);
               assert.equal(await page.locator('time').count(),2);
+              const line=page.locator('#join .community-cta');
+              assert.equal(await line.count(),1);
+              assert.equal(await line.getAttribute('href'),'https://line.me/ti/g2/w4f70aZwdCtmUFRIo81Z3ZS6LD4WxnLw9zzJ0Q?utm_source=invitation&utm_medium=link_copy&utm_campaign=default');
+              assert.equal(await line.getAttribute('target'),'_blank');
+              await line.scrollIntoViewIfNeeded();
+              assert(await line.isVisible());
+              assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
               assert(await page.locator('.event-poster img').evaluate(async i=>{i.loading='eager';await i.decode();return i.naturalWidth>0}));
               await page.locator('#gallery').scrollIntoViewIfNeeded();
               await page.locator('#gallery img').evaluateAll(imgs=>Promise.all(imgs.map(i=>{i.loading='eager';return i.decode()})));
-              assert.equal(await page.locator('#gallery img').count(),4);
-              if(width<=700)assert.equal(await page.locator('#gallery figure:nth-child(2) img').evaluate(img=>img.currentSrc.split('/').pop()),'street-performance-small.webp');
+              assert.equal(await page.locator('#gallery img').count(),3);
+              const outdoor=page.locator('#gallery img[src="assets/outdoor-community.webp"]');
+              assert.equal(await outdoor.count(),1);
+              assert.equal(await outdoor.getAttribute('width'),'1600');
+              assert.equal(await outdoor.getAttribute('height'),'902');
+              assert(await outdoor.evaluate(i=>Math.abs(i.naturalWidth/i.naturalHeight-1600/902)<0.015&&getComputedStyle(i).objectFit==='contain'),'outdoor photo must retain original composition');
+              assert.match(await outdoor.locator('..').locator('figcaption').innerText(),/マルシェでのひとこま/);
+              assert.match(await outdoor.getAttribute('alt'),/マルシェ/);
+              assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
+              const artRegistered=require('node:fs').existsSync('session-art.zip');
+              assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),artRegistered?/水彩イラスト/:/水彩調/);
+              if(width<=700)assert.match(await page.locator('.photo-hero').evaluate(i=>getComputedStyle(i).backgroundImage),/hero-session-mobile\.webp/);
+              const frames=await page.locator('#gallery .gallery figure').evaluateAll(items=>items.map(i=>({top:i.getBoundingClientRect().top,margin:getComputedStyle(i).marginTop,fit:getComputedStyle(i.querySelector('img')).objectFit})));
+              assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
+              if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
+              else assert(frames[0].top<frames[1].top&&frames[1].top<frames[2].top,'gallery mobile order regression');
+              assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
+              assert.match(await page.locator('#session .session-visual figcaption').innerText(),artRegistered?/AI生成.*活動写真ではありません/:/水彩調/);
+              await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
+              assert.equal(await page.locator('#session .session-visual img').count(),1);
+              assert.equal(await page.locator('#gallery img[src="assets/street-performance.webp"]').count(),0);
+              if(artRegistered){
+                assert.match(await page.locator('#session .session-visual img').evaluate(img=>img.currentSrc),/session-art-(480|720|1080)\.webp$/);
+                assert.equal(await page.locator('#session .session-visual img').evaluate(img=>getComputedStyle(img).objectFit),'contain');
+                const ratio=await page.locator('#session .session-visual img').evaluate(img=>{const r=img.getBoundingClientRect();return r.width/r.height});
+                assert(Math.abs(ratio-4/3)<0.02,'illustration frame must match 4:3, without vertical letterboxing');
+              }else if(width<=700)assert.equal(await page.locator('#session .session-visual img').evaluate(img=>img.currentSrc.split('/').pop()),'street-performance-small.webp');
+              const sessionJoin=page.locator('#session .session-join-link');
+              assert.equal(await sessionJoin.getAttribute('href'),'#join');
+              assert(await sessionJoin.isVisible());
               const recording=page.locator('#session .session-listen a');
               assert.equal(await recording.count(),1);
               assert.equal(await recording.getAttribute('href'),'https://www.instagram.com/reel/DbLmBXBSG2e/');
@@ -141,6 +208,9 @@ jobs:
                 assert.equal(await page.locator('.reel-mount blockquote.instagram-media').count(),1);
                 assert.equal(await page.locator('.reel-mount blockquote').getAttribute('data-instgrm-version'),'14');
                 await page.locator('script[src="https://www.instagram.com/embed.js"]').waitFor({state:"attached"});
+                await page.screenshot({path:'screenshots/session-video-open-390.png',fullPage:true});
+                await page.locator('.reel-player summary').click();
+                assert.equal(await page.locator('.reel-player').getAttribute('open'),null);
               }
               assert.equal(errors.length,0);
               await page.screenshot({path:'screenshots/home-'+width+'.png',fullPage:true});
@@ -158,10 +228,10 @@ jobs:
       - name: Assemble release candidate without publishing
         run: |
           mkdir -p release/assets
-          cp index.html style.css robots.txt sitemap.xml christmas-2026*.webp release/
+          cp index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp release/
           cp assets/*.webp release/assets/
           cd release
-          sha256sum index.html style.css robots.txt sitemap.xml christmas-2026*.webp assets/*.webp > SHA256SUMS.txt
+          sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp assets/*.webp > SHA256SUMS.txt
       - name: Verify release integrity
         run: |
           cd release
@@ -191,12 +261,35 @@ jobs:
           path: release/
           if-no-files-found: error
 
-      - name: Lighthouse mobile audit
+      - name: Lighthouse mobile audit (three cold measurements)
         run: |
           mkdir -p lighthouse
           python3 -m http.server 8766 --directory release &
-          npx --yes lighthouse@12.6.0 http://localhost:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path=lighthouse/mobile.json --only-categories=performance,accessibility,best-practices,seo
-          node -e 'const r=require("./lighthouse/mobile.json");for(const [k,v] of Object.entries(r.categories))console.log(k,Math.round(v.score*100))'
+          for sample in 1 2 3; do
+            npx --yes lighthouse@12.6.0 http://localhost:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="lighthouse/sample-${sample}.json" --only-categories=performance,accessibility,best-practices,seo
+          done
+          python3 - <<'PY'
+          import hashlib, json, shutil
+          from pathlib import Path
+          root=Path('lighthouse')
+          reports=[]
+          thresholds={'performance':90,'accessibility':95,'best-practices':95,'seo':95}
+          for i in range(1,4):
+              path=root/f'sample-{i}.json'
+              report=json.loads(path.read_text())
+              scores={k:report['categories'][k]['score']*100 for k in thresholds}
+              audits=report['audits']
+              reports.append({'sample':i,'scores':scores,'tbt_ms':audits['total-blocking-time']['numericValue'],'lcp_ms':audits['largest-contentful-paint']['numericValue']})
+              print(f'sample {i}: {scores}; TBT={reports[-1]["tbt_ms"]:.0f} ms')
+          median=sorted(reports,key=lambda x:(x['scores']['performance'],x['sample']))[1]
+          shutil.copyfile(root/f'sample-{median["sample"]}.json',root/'mobile.json')
+          manifest_sha=hashlib.sha256(Path('release/SHA256SUMS.txt').read_bytes()).hexdigest()
+          (root/'samples.json').write_text(json.dumps({'method':'median of three independent cold audits','release_manifest_sha256':manifest_sha,'representative_sample':median['sample'],'samples':reports},indent=2))
+          for k,v in median['scores'].items(): print(k,round(v))
+          assert median['scores']['performance']>=thresholds['performance'], 'Median performance below release threshold'
+          for k in ('accessibility','best-practices','seo'):
+              assert all(x['scores'][k]>=thresholds[k] for x in reports), f'{k}: sample below release threshold'
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
