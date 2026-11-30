@@ -102,6 +102,10 @@ jobs:
           html = html.replace(poster_src, poster_src + ' srcset="christmas-2026-small.webp 760w, christmas-2026.webp 955w" sizes="(max-width:700px) min(calc(100vw - 48px), 440px), 500px"')
           html_path.write_text(html)
           PY
+      - name: Install exact V8 session illustration if registered
+        run: |
+          python3 -m py_compile scripts/install_session_art.py
+          python3 scripts/install_session_art.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -157,11 +161,15 @@ jobs:
               if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
               else assert(frames[0].top<frames[1].top&&frames[1].top<frames[2].top,'gallery mobile order regression');
               assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
-              assert.match(await page.locator('#session .session-visual figcaption').innerText(),/水彩調/);
+              const artRegistered=require('node:fs').existsSync('session-art.zip');
+              assert.match(await page.locator('#session .session-visual figcaption').innerText(),artRegistered?/AI生成.*活動写真ではありません/:/水彩調/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
               assert.equal(await page.locator('#session .session-visual img').count(),1);
               assert.equal(await page.locator('#gallery img[src="assets/street-performance.webp"]').count(),0);
-              if(width<=700)assert.equal(await page.locator('#session .session-visual img').evaluate(img=>img.currentSrc.split('/').pop()),'street-performance-small.webp');
+              if(artRegistered){
+                assert.match(await page.locator('#session .session-visual img').evaluate(img=>img.currentSrc),/session-art-(480|720|1080)\.webp$/);
+                assert.equal(await page.locator('#session .session-visual img').evaluate(img=>getComputedStyle(img).objectFit),'contain');
+              }else if(width<=700)assert.equal(await page.locator('#session .session-visual img').evaluate(img=>img.currentSrc.split('/').pop()),'street-performance-small.webp');
               const recording=page.locator('#session .session-listen a');
               assert.equal(await recording.count(),1);
               assert.equal(await recording.getAttribute('href'),'https://www.instagram.com/reel/DbLmBXBSG2e/');
