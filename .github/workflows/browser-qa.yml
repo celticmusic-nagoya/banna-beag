@@ -154,6 +154,8 @@ jobs:
               assert.equal(await page.locator('.event-venue').count(),2);
               assert.equal(await page.locator('.festival-pass a').count(),3);
               assert.equal(await page.locator('#join .join-intro p').count(),2);
+              assert(await page.locator('.community-name-ja .phrase').evaluateAll(nodes=>nodes.length===3&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap')),'Community title word break');
+              assert(await page.locator('#join .social-links a').evaluateAll(nodes=>{const r=nodes.map(n=>n.getBoundingClientRect());return r.length===3&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<2)}),'SNS links must stay in one accessible row');
               assert(await page.locator('#join .join-intro p').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2)));
               if(width===390||width===1440){
                 const trigger=page.locator('.fairy-trigger');
