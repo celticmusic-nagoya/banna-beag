@@ -154,14 +154,14 @@ jobs:
               await page.locator('#gallery img').evaluateAll(imgs=>Promise.all(imgs.map(i=>{i.loading='eager';return i.decode()})));
               assert.equal(await page.locator('#gallery img').count(),3);
               assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
-              assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),/水彩調/);
+              const artRegistered=require('node:fs').existsSync('session-art.zip');
+              assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),artRegistered?/水彩イラスト/:/水彩調/);
               if(width<=700)assert.match(await page.locator('.photo-hero').evaluate(i=>getComputedStyle(i).backgroundImage),/hero-session-mobile\.webp/);
               const frames=await page.locator('#gallery .gallery figure').evaluateAll(items=>items.map(i=>({top:i.getBoundingClientRect().top,margin:getComputedStyle(i).marginTop,fit:getComputedStyle(i.querySelector('img')).objectFit})));
               assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
               if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
               else assert(frames[0].top<frames[1].top&&frames[1].top<frames[2].top,'gallery mobile order regression');
               assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
-              const artRegistered=require('node:fs').existsSync('session-art.zip');
               assert.match(await page.locator('#session .session-visual figcaption').innerText(),artRegistered?/AI生成.*活動写真ではありません/:/水彩調/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
               assert.equal(await page.locator('#session .session-visual img').count(),1);
