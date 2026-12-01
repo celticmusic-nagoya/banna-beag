@@ -154,14 +154,28 @@ jobs:
               assert.equal(await page.locator('.event-venue').count(),2);
               assert.equal(await page.locator('.festival-pass a').count(),3);
               assert.equal(await page.locator('.irish-motif').count(),6);
+              assert.equal(await page.locator('#motif-info').count(),1);
+              assert(await page.locator('.irish-motif').evaluateAll(nodes=>nodes.every(n=>n.dataset.description?.length>20&&n.getAttribute('aria-controls')==='motif-info')));
+              assert(await page.locator('#motif-info').evaluate(n=>n.scrollWidth<=n.clientWidth+2));
               assert(await page.locator('.motif-label .phrase').evaluateAll(nodes=>nodes.length===8&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap'&&n.getBoundingClientRect().width<=n.parentElement.clientWidth+1)), 'Cultural label Japanese phrase wrapping');
               assert(await page.locator('.irish-motif').evaluateAll(nodes=>nodes.every(n=>{const r=n.getBoundingClientRect();return r.width>=44&&r.height>=44&&n.scrollWidth<=n.clientWidth+2})), 'Cultural motif tap targets or layout');
               if(width===390||width===1440){
                 const motifs=page.locator('.irish-motif');
                 await motifs.first().scrollIntoViewIfNeeded();
+                if(width===1440){
+                  await motifs.first().hover();
+                  assert.equal(await page.locator('.motif-info-title').innerText(),'フィドル');
+                  assert.equal(await motifs.first().getAttribute('aria-pressed'),'true');
+                  await page.mouse.move(1,1);
+                  assert.equal(await page.locator('.motif-info-title').innerText(),'フィドル');
+                }
                 for(const motif of await motifs.all()){
                   await motif.click();
                   assert(await motif.evaluate(e=>e.classList.contains('is-playing')));
+                  assert.equal(await motif.getAttribute('aria-pressed'),'true');
+                  assert.equal(await page.locator('.irish-motif[aria-pressed="true"]').count(),1);
+                  assert.equal(await page.locator('.motif-info-title').innerText(),await motif.getAttribute('data-title'));
+                  assert.equal(await page.locator('.motif-info-text').innerText(),await motif.getAttribute('data-description'));
                   assert.notEqual(await motif.locator('svg').evaluate(e=>getComputedStyle(e).animationName),'none');
                   assert.equal(await page.locator('.irish-motif.is-playing').count(),1);
                 }
@@ -173,6 +187,15 @@ jobs:
                 await motifs.first().focus();await page.keyboard.press('Enter');
                 assert.equal(await page.locator('.irish-motif.is-playing').count(),0);
                 assert.equal(await motifs.first().locator('svg').evaluate(e=>getComputedStyle(e).animationName),'none');
+                assert.equal(await page.locator('.motif-info-title').innerText(),'フィドル');
+                await page.keyboard.press('Escape');
+                assert.equal(await page.locator('.irish-motif[aria-pressed="true"]').count(),0);
+                assert.equal(await page.locator('.motif-dismiss').isVisible(),false);
+                await motifs.nth(2).click();
+                await page.locator('.motif-dismiss').click();
+                assert.equal(await page.locator('.irish-motif[aria-pressed="true"]').count(),0);
+                await motifs.nth(2).click();
+                assert.equal(await page.locator('.motif-info-title').innerText(),'アイリッシュハープ');
                 await page.emulateMedia({reducedMotion:'no-preference'});
                 await page.locator('.irish-details').screenshot({path:'screenshots/irish-details-'+width+'.png'});
               }
