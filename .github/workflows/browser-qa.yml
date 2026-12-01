@@ -149,8 +149,13 @@ jobs:
           printf '%s\n' '972530d9d9392b207f2c301ad9aaf317ea31737cad5086ebe3f6c9c38f2962a6  assets/village-hero.webp' '09245744feb82eca8bd241afd283b8a853ec33e5fc2e16e406d5ba92cb39cf66  assets/village-hero-small.webp' | sha256sum -c -
       - name: Install exact director-approved layered animation and Curragh photograph
         run: |
-          python3 -m py_compile scripts/install_layered_village.py
+          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py
           python3 scripts/install_layered_village.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dancer-alpha-review
+          path: dancer-alpha-review.jpg
+          if-no-files-found: error
       - name: Bind HTML and CSS to one immutable release document
         run: |
           python3 - <<'PY'
@@ -251,6 +256,7 @@ jobs:
                   await motionPage.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0},key);
                   assert(await motionPage.locator('#village-tooltip').isVisible());
                   assert.equal(await motionPage.locator('.layered-village').getAttribute('data-hydrated'),'true');
+                  if(key==='dancer')await motionPage.screenshot({path:'screenshots/dancer-alpha-1440.png'});
                   assert.equal(await motionPage.locator('.village-poster').isVisible(),false);
                   assert(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.every(n=>!n.hidden&&n.complete&&n.naturalWidth>0)));
                   assert.equal(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.filter(i=>i.getAttribute('src')===i.dataset.motion).length),1);
