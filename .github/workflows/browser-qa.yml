@@ -206,8 +206,8 @@ jobs:
               assert.equal(await page.locator('[data-character]').count(),11);
               assert.equal(await page.locator('[data-village="lantern"]').count(),0);
               assert.equal(await page.locator('.village-flame').count(),1);
-              assert(await page.locator('[data-character]').evaluateAll(ns=>Promise.all(ns.map(async n=>{await n.decode();return n.naturalWidth>0&&getComputedStyle(n).pointerEvents==='none'})).then(xs=>xs.every(Boolean))));
-              assert(await page.locator('.village-scene picture img').evaluate(async i=>{await i.decode();return i.naturalWidth>0}));
+              assert(await page.locator('[data-character]').evaluateAll(ns=>ns.every(n=>n.hidden&&!n.hasAttribute('src')&&n.dataset.load===n.dataset.still&&getComputedStyle(n).pointerEvents==='none')));
+              assert(await page.locator('.village-poster img').evaluate(async i=>{await i.decode();return i.naturalWidth>0}));
               assert(await spots.evaluateAll(ns=>ns.every(n=>{const r=n.getBoundingClientRect();return r.width>=(innerWidth<=760?26:44)&&r.height>=(innerWidth<=760?26:44)&&n.getAttribute('aria-label')&&n.getAttribute('aria-controls')==='village-tooltip'})));
               if(width===390||width===1440){
                 if(width===1440){
@@ -241,12 +241,18 @@ jobs:
                 motionPage.on('request',r=>{if(r.url().includes('/assets/village-character-'))requested.push(r.url())});
                 await motionPage.goto('http://localhost:8765/');
                 assert.equal(requested.length,0,'No eager character animation transfers');
+                assert.equal(await motionPage.locator('.village-poster').isVisible(),true);
+                assert.equal(await motionPage.locator('.village-live-background').isVisible(),false);
+                assert(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.every(n=>!n.hasAttribute('src'))));
                 for(const key of ['bouzouki','harp','fiddle','bodhran','whistle','dancer','accordion','flute','concertina','stout','clap']){
                   const marker=motionPage.locator('[data-village="'+key+'"] span');
                   const character=motionPage.locator('[data-character="'+key+'"]');
                   await marker.scrollIntoViewIfNeeded();await marker.hover();
                   await motionPage.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0},key);
                   assert(await motionPage.locator('#village-tooltip').isVisible());
+                  assert.equal(await motionPage.locator('.layered-village').getAttribute('data-hydrated'),'true');
+                  assert.equal(await motionPage.locator('.village-poster').isVisible(),false);
+                  assert(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.every(n=>!n.hidden&&n.complete&&n.naturalWidth>0)));
                   assert.equal(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.filter(i=>i.getAttribute('src')===i.dataset.motion).length),1);
                   await motionPage.mouse.move(1,1);
                   await motionPage.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.still},key);
@@ -330,7 +336,7 @@ jobs:
               assert.match(await outdoor.getAttribute('alt'),/マルシェ/);
               assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
               assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),/CURRAGH IRISH PUB.*水彩調/);
-              if(width<=700)assert.match(await page.locator('.village-scene picture img').evaluate(i=>i.currentSrc),/village-background-small\.webp$/);
+              if(width<=700)assert.match(await page.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-poster-small\.webp$/);
               const frames=await page.locator('#gallery .gallery figure').evaluateAll(items=>items.map(i=>({top:i.getBoundingClientRect().top,margin:getComputedStyle(i).marginTop,fit:getComputedStyle(i.querySelector('img')).objectFit})));
               assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
               if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
