@@ -149,7 +149,7 @@ jobs:
           printf '%s\n' '972530d9d9392b207f2c301ad9aaf317ea31737cad5086ebe3f6c9c38f2962a6  assets/village-hero.webp' '09245744feb82eca8bd241afd283b8a853ec33e5fc2e16e406d5ba92cb39cf66  assets/village-hero-small.webp' | sha256sum -c -
       - name: Install exact director-approved layered animation and Curragh photograph
         run: |
-          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py scripts/restore_lantern_motion.py scripts/install_background_v6.py scripts/install_furniture_v7.py scripts/prepare_layered_poster.py scripts/refine_village_seating.py
+          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py scripts/restore_lantern_motion.py scripts/install_background_v6.py scripts/install_furniture_v7.py scripts/prepare_layered_poster.py scripts/refine_village_seating.py scripts/install_responsive_v9.py
           python3 scripts/install_layered_village.py
       - uses: actions/upload-artifact@v4
         with:
@@ -196,9 +196,9 @@ jobs:
               assert.equal(await page.locator('h1').count(),1);
               assert.equal(await page.locator('style[data-release-css]').count(),1);
               assert.equal(await page.locator('link[rel="stylesheet"]').count(),0);
-              assert(await page.locator('.village-scene').evaluate(e=>{const r=e.getBoundingClientRect(),i=e.querySelector('img').getBoundingClientRect(),v=e.closest('.village-view');return r.left>=0&&r.right<=innerWidth+1&&Math.abs(r.width/r.height-1672/941)<.015&&Math.abs(i.width-r.width)<1&&Math.abs(i.height-r.height)<1&&v.scrollWidth<=v.clientWidth+1}),'Hero artwork must be fully visible at all widths');
+              assert(await page.locator('.village-scene').evaluate(e=>{const r=e.getBoundingClientRect(),i=e.querySelector('img').getBoundingClientRect(),v=e.closest('.village-view');return r.left>=0&&r.right<=innerWidth+1&&Math.abs(r.width/r.height-(innerWidth<=760?900/1350:1672/941))<.015&&Math.abs(i.width-r.width)<1&&Math.abs(i.height-r.height)<1&&v.scrollWidth<=v.clientWidth+1}),'Hero artwork must be fully visible at all widths');
               assert(await page.locator('.village-spot').first().evaluate(e=>getComputedStyle(e).position==='absolute'),'Hotspot CSS not applied');
-              assert(await page.locator('.village-spot span').first().evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=10&&r.height>=10&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'}),'Hotspot marker invisible');
+              assert(await page.locator('.village-spot span').first().evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=8&&r.width<=11&&r.height>=8&&r.height<=11&&Number(getComputedStyle(e).opacity)<=.7&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'}),'Hotspot marker invisible');
               assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal page overflow at initial load');
               assert(await page.locator('#about .phrase').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap'&&n.getBoundingClientRect().width<=n.parentElement.clientWidth)),'Japanese phrase wrapping regression');
               assert.equal(await page.locator('#about').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
@@ -217,6 +217,7 @@ jobs:
               assert(await page.locator('[data-furniture]').evaluateAll(ns=>ns.every(n=>n.hidden&&!n.hasAttribute('src')&&getComputedStyle(n).pointerEvents==='none')));
               assert.equal(await page.locator('[data-village="lantern"]').count(),0);
               assert.equal(await page.locator('[data-village="castle"]').evaluate(e=>e.style.getPropertyValue('--x')),'86.7%');
+              if(width<=760)assert.equal(await page.locator('[data-village="castle"]').evaluate(e=>getComputedStyle(e).getPropertyValue('--x').trim()),'87.8889%');
               assert.equal(await page.locator('.village-flame').count(),1);
               const flame=page.locator('.village-flame');
               assert(await flame.evaluate(async i=>{await i.decode();return i.naturalWidth>0&&getComputedStyle(i).mixBlendMode==='normal'&&getComputedStyle(i).pointerEvents==='none'&&getComputedStyle(i).zIndex==='1'}));
@@ -297,6 +298,23 @@ jobs:
                 assert.equal(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.filter(i=>i.getAttribute('src')===i.dataset.motion).length),0);
                 await motionPage.close();
               }
+              if(width===390){
+                const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+                await phone.goto('http://localhost:8765/');
+                assert.match(await phone.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);
+                for(const key of ['whistle','flute','harp','fiddle','bodhran','dancer','accordion','concertina','bouzouki','clap','stout']){
+                  const b=phone.locator('[data-village="'+key+'"] span');await b.scrollIntoViewIfNeeded();await b.tap();
+                  await phone.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0},key);
+                  assert.equal(await phone.locator('.layered-village').getAttribute('data-layout'),'portrait');
+                  assert(await phone.locator('[data-furniture]').evaluateAll(ns=>ns.every(i=>i.currentSrc.includes('village-portrait-')&&i.naturalWidth===900&&i.naturalHeight===1350)));
+                  await phone.locator('.village-close').tap();
+                }
+                await phone.setViewportSize({width:1024,height:768});
+                await phone.locator('[data-village="dancer"] span').tap();
+                await phone.waitForFunction(()=>document.querySelector('.layered-village').dataset.layout==='landscape');
+                assert(await phone.locator('[data-furniture]').evaluateAll(ns=>ns.every(i=>i.naturalWidth===1672)));
+                await phone.close();
+              }
               assert.equal(await page.locator('#join .join-intro p').count(),2);
               assert(await page.locator('.community-name-ja .phrase').evaluateAll(nodes=>nodes.length===3&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap')),'Community title word break');
               assert(await page.locator('#join .social-links a').evaluateAll(nodes=>{const r=nodes.map(n=>n.getBoundingClientRect());return r.length===3&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<2)}),'SNS links must stay in one accessible row');
@@ -326,9 +344,13 @@ jobs:
                 await moving.waitFor({state:'visible'});
                 assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationName),'village-fairy-cross');
                 await moving.focus();
-                assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
+                assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationPlayState),'running');
                 await movingPage.keyboard.press('Enter');
                 assert.equal(await movingPage.locator('#village-tooltip h2').innerText(),'レプラコーン');
+                assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
+                await movingPage.locator('.village-close').click();
+                assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationPlayState),'running');
+                assert.equal(await movingPage.locator('#village-tooltip').isVisible(),false);
                 await movingPage.close();
               }
               assert(await page.locator('h1,h2,h3,#about p,.community-cta').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')),'Text overflow regression');
@@ -369,7 +391,7 @@ jobs:
               assert.match(await outdoor.getAttribute('alt'),/マルシェ/);
               assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
               assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),/CURRAGH IRISH PUB.*水彩調/);
-              if(width<=700)assert.match(await page.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-poster-small\.webp$/);
+              if(width<=760)assert.match(await page.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);
               const frames=await page.locator('#gallery .gallery figure').evaluateAll(items=>items.map(i=>({top:i.getBoundingClientRect().top,margin:getComputedStyle(i).marginTop,fit:getComputedStyle(i.querySelector('img')).objectFit})));
               assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
               if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');

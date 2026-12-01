@@ -9,6 +9,7 @@ from restore_lantern_motion import restore_lantern
 from install_background_v6 import install_background
 from install_furniture_v7 import install_furniture, compose_village
 from refine_village_seating import refine
+from install_responsive_v9 import install_responsive, apply_responsive
 
 ARCHIVE_SHA='e743f8d429b18c719ff09613b3c8b25005fb03eb8e5d68bb02f909022e0df262'
 MANIFEST_SHA='5770a9c78dae97334148e592636610bd22e80df3255d35e0ce06c849bc728bdf'
@@ -43,10 +44,12 @@ def install():
     texts['scene.html']=install_background(Path('assets'),m,texts['scene.html'])
     texts['scene.html']=install_furniture(Path('assets'),m,texts['scene.html'])
     texts['scene.html']=refine(Path('assets'),m,texts['scene.html'])
+    install_responsive(Path('assets'),m)
     restore_lantern(Path('assets'),m,plate_background=compose_village(Path('assets'),m))
     texts['scene.css']+='\n.layered-village .village-furniture{inset:0;width:100%;height:100%}\n'
     texts['scene.css']+='\n.layered-village .village-flame{z-index:1;mix-blend-mode:normal;pointer-events:none}\n'
     texts['scene.html'],texts['scene.js.html'],texts['scene.css']=prepare_poster(m,texts['scene.html'],texts['scene.js.html'],texts['scene.css'])
+    texts['scene.html'],texts['scene.js.html'],texts['scene.css']=apply_responsive(m,texts['scene.html'],texts['scene.js.html'],texts['scene.css'])
     htmlp=Path('index.html');html=htmlp.read_text()
     html,n=re.subn(r'<div class="village-view".*?(?=<div id="village-tooltip")',lambda _:texts['scene.html'],html,count=1,flags=re.S);assert n==1
     html,n=re.subn(r'<script>\(\(\)=>\{const data=\[\["bouzouki".*?</body></html>',lambda _:texts['scene.js.html']+'</body></html>',html,count=1,flags=re.S);assert n==1
