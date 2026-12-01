@@ -8,6 +8,7 @@ from correct_dancer_alpha import correct_dancer
 from restore_lantern_motion import restore_lantern
 from install_background_v6 import install_background
 from install_furniture_v7 import install_furniture, compose_village
+from refine_village_seating import refine
 
 ARCHIVE_SHA='e743f8d429b18c719ff09613b3c8b25005fb03eb8e5d68bb02f909022e0df262'
 MANIFEST_SHA='5770a9c78dae97334148e592636610bd22e80df3255d35e0ce06c849bc728bdf'
@@ -41,6 +42,7 @@ def install():
     correct_dancer(Path('assets'),m)
     texts['scene.html']=install_background(Path('assets'),m,texts['scene.html'])
     texts['scene.html']=install_furniture(Path('assets'),m,texts['scene.html'])
+    texts['scene.html']=refine(Path('assets'),m,texts['scene.html'])
     restore_lantern(Path('assets'),m,plate_background=compose_village(Path('assets'),m))
     texts['scene.css']+='\n.layered-village .village-furniture{inset:0;width:100%;height:100%}\n'
     texts['scene.css']+='\n.layered-village .village-flame{z-index:1;mix-blend-mode:normal;pointer-events:none}\n'
