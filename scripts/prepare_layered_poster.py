@@ -6,18 +6,8 @@ def prepare_poster(m,scene,js,css):
     # Compose the exact approved layer stack for initial rendering.
     # No repaint, deformation, or change to any adopted asset.
     root=Path('assets')
-    with Image.open(root/'village-background.webp') as im:
-        base=im.convert('RGBA')
-    order=[k for k in m['order'] if k not in ('clap','stout')]+['table','clap','stout']
-    for key in order:
-        if key=='table':
-            with Image.open(root/'village-table-overlay.webp') as im:
-                base.alpha_composite(im.convert('RGBA').resize(base.size))
-            continue
-        info=m['characters'][key];x,y,w,h=info['rect']
-        with Image.open(root/info['still']) as im:
-            cel=ImageOps.contain(im.convert('RGBA'),(w,h),Image.Resampling.LANCZOS)
-        base.alpha_composite(cel,(x+(w-cel.width)//2,y+(h-cel.height)//2))
+    from install_furniture_v7 import compose_village
+    base=compose_village(root,m)
     for name,width,quality,limit in [('village-poster.webp',1672,83,750000),('village-poster-small.webp',800,80,160000)]:
         dst=root/name
         base.convert('RGB').resize((width,round(width*941/1672)),Image.Resampling.LANCZOS).save(dst,'WEBP',quality=quality,method=6)
@@ -27,8 +17,8 @@ def prepare_poster(m,scene,js,css):
     # triggered by an intentional hotspot interaction, then swaps atomically.
     scene,n=re.subn(r'<picture>.*?</picture>',lambda _:'<picture class="village-poster"><source media="(max-width:700px)" srcset="assets/village-poster-small.webp"><img src="assets/village-poster.webp" width="1672" height="941" fetchpriority="high" alt="石造りのパブの庭で奏者やダンサーが音楽を楽しむイラスト"></picture><picture class="village-live-background" hidden><source media="(max-width:700px)" data-srcset="assets/village-background-small.webp"><img data-load="assets/village-background.webp" width="1672" height="941" alt="" aria-hidden="true"></picture>',scene,count=1,flags=re.S)
     assert n==1
-    scene,n=re.subn(r'<img class="village-layer village-(?:character|table)"[^>]*>',lambda a:re.sub(r'\bsrc="([^"]+)"',r'data-load="\1"',a.group(0)).replace('<img ','<img hidden ',1),scene)
-    assert n==12
+    scene,n=re.subn(r'<img class="village-layer village-(?:character|furniture)"[^>]*>',lambda a:re.sub(r'\bsrc="([^"]+)"',r'data-load="\1"',a.group(0)).replace('<img ','<img hidden ',1),scene)
+    assert n==16
     # Replace only final character controller; the tooltip and fairy controllers stay.
     before,tag,tail=js.rstrip().rpartition('<script>')
     assert tag and tail.startswith("(()=>{const scene=document.querySelector('.layered-village')") and tail.endswith('</script>')

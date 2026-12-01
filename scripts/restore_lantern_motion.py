@@ -3,11 +3,15 @@ from PIL import Image, ImageEnhance, ImageDraw, ImageFilter
 import hashlib
 NAME='village-lantern-flame.webp'
 
-def restore_lantern(root,m):
+def restore_lantern(root,m,plate_background=None):
     root=Path(root);path=root/NAME;source=path.read_bytes()
     assert hashlib.sha256(source).hexdigest()==m['assets'][NAME]['sha256']
     x,y,w,h=m['lantern_rect'];assert 0<=x<x+w<=1672 and 0<=y<y+h<=941
-    with Image.open(root/'village-background.webp') as bg:original=bg.convert('RGB').crop((x,y,x+w,y+h))
+    if plate_background is None:
+        with Image.open(root/'village-background.webp') as bg:original=bg.convert('RGB').crop((x,y,x+w,y+h))
+    else:
+        assert plate_background.size==(1672,941)
+        original=plate_background.convert('RGB').crop((x,y,x+w,y+h))
     mask=Image.new('L',(w,h));ImageDraw.Draw(mask).ellipse((2,2,w-3,h-3),fill=245);mask=mask.filter(ImageFilter.GaussianBlur(max(1,w*.08)))
     # Local feathered clean plate removes the baked bright core under the independently drawn cels.
     plate=Image.blend(original,ImageEnhance.Brightness(original).enhance(.54),.84).convert('RGBA');plate.putalpha(mask)
