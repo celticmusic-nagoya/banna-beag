@@ -149,7 +149,7 @@ jobs:
           printf '%s\n' '972530d9d9392b207f2c301ad9aaf317ea31737cad5086ebe3f6c9c38f2962a6  assets/village-hero.webp' '09245744feb82eca8bd241afd283b8a853ec33e5fc2e16e406d5ba92cb39cf66  assets/village-hero-small.webp' | sha256sum -c -
       - name: Install exact director-approved layered animation and Curragh photograph
         run: |
-          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py scripts/restore_lantern_motion.py
+          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py scripts/restore_lantern_motion.py scripts/install_background_v6.py
           python3 scripts/install_layered_village.py
       - uses: actions/upload-artifact@v4
         with:
@@ -210,6 +210,7 @@ jobs:
               assert.equal(await spots.count(),12);
               assert.equal(await page.locator('[data-character]').count(),11);
               assert.equal(await page.locator('[data-village="lantern"]').count(),0);
+              assert.equal(await page.locator('[data-village="castle"]').evaluate(e=>e.style.getPropertyValue('--x')),'86.7%');
               assert.equal(await page.locator('.village-flame').count(),1);
               const flame=page.locator('.village-flame');
               assert(await flame.evaluate(async i=>{await i.decode();return i.naturalWidth>0&&getComputedStyle(i).mixBlendMode==='normal'&&getComputedStyle(i).pointerEvents==='none'&&getComputedStyle(i).zIndex==='1'}));
