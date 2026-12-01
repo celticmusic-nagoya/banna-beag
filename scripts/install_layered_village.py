@@ -5,6 +5,7 @@ import hashlib,json,re,zipfile
 from PIL import Image
 from prepare_layered_poster import prepare_poster
 from correct_dancer_alpha import correct_dancer
+from restore_lantern_motion import restore_lantern
 
 ARCHIVE_SHA='e743f8d429b18c719ff09613b3c8b25005fb03eb8e5d68bb02f909022e0df262'
 MANIFEST_SHA='5770a9c78dae97334148e592636610bd22e80df3255d35e0ce06c849bc728bdf'
@@ -36,6 +37,8 @@ def install():
             Path('assets',name).write_bytes(data)
         texts={n:z.read(n).decode('utf-8') for n in TEXTS-{'manifest.json'}}
     correct_dancer(Path('assets'),m)
+    restore_lantern(Path('assets'),m)
+    texts['scene.css']+='\n.layered-village .village-flame{z-index:1;mix-blend-mode:normal;pointer-events:none}\n'
     texts['scene.html'],texts['scene.js.html'],texts['scene.css']=prepare_poster(m,texts['scene.html'],texts['scene.js.html'],texts['scene.css'])
     htmlp=Path('index.html');html=htmlp.read_text()
     html,n=re.subn(r'<div class="village-view".*?(?=<div id="village-tooltip")',lambda _:texts['scene.html'],html,count=1,flags=re.S);assert n==1
