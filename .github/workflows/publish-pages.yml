@@ -87,3 +87,23 @@ jobs:
           exit 1
       - uses: actions/deploy-pages@v4
         id: deploy
+
+      - name: Verify actual public files match tested release
+        env:
+          SITE: ${{ steps.deploy.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          test -n "$SITE"
+          mkdir -p public-check
+          for file in index.html assets/village-hero.webp assets/village-hero-small.webp; do
+            mkdir -p "public-check/$(dirname "$file")"
+            matched=0
+            for attempt in $(seq 1 12); do
+              if curl --fail --silent --show-error --location --max-time 20 "${SITE%/}/$file?release=$GITHUB_SHA" -o "public-check/$file" && cmp -s "release/$file" "public-check/$file"; then
+                echo "PUBLIC BYTE MATCH: $file"; matched=1; break
+              fi
+              sleep 5
+            done
+            test "$matched" = 1
+          done
+          grep -q '<style data-release-css>' public-check/index.html
