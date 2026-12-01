@@ -248,3 +248,6 @@ h1,h2,h3{text-wrap:balance}
 .village-reaction{position:absolute;z-index:2;pointer-events:none;color:#fff1bb;text-shadow:0 1px 4px #263e30,0 0 3px #263e30;font-size:clamp(1rem,2.2vw,1.8rem);line-height:1;animation:village-reaction 1.15s ease-out both}
 @keyframes village-reaction{0%{opacity:0;transform:translate(-50%,-60%) scale(.85)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-230%) scale(1.05)}}
 @media(prefers-reduced-motion:reduce){.village-fairy,.village-fairy *,.village-reaction{animation:none!important}.village-reaction{display:none!important}}
+
+/* Candidate local source-derived animation patches. No pointer interception or eager network requests. */
+.village-scene img.village-motion-overlay{position:absolute;display:block;max-width:none;object-fit:fill;pointer-events:none;z-index:0;border-radius:0}.village-scene img.village-motion-overlay[hidden]{display:none}.village-scene.has-local-motion .village-reaction{display:none}@media(prefers-reduced-motion:reduce){.village-scene img.village-motion-overlay{display:none!important}}

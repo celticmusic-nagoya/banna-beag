@@ -147,6 +147,10 @@ jobs:
       - name: Verify exact director-approved village artwork
         run: |
           printf '%s\n' '972530d9d9392b207f2c301ad9aaf317ea31737cad5086ebe3f6c9c38f2962a6  assets/village-hero.webp' '09245744feb82eca8bd241afd283b8a853ec33e5fc2e16e406d5ba92cb39cf66  assets/village-hero-small.webp' | sha256sum -c -
+      - name: Generate localized animated WebP candidate from exact approved artwork
+        run: |
+          python3 -m py_compile scripts/generate_village_motion.py
+          python3 scripts/generate_village_motion.py assets/village-hero.webp assets
       - name: Bind HTML and CSS to one immutable release document
         run: |
           python3 - <<'PY'
@@ -226,6 +230,31 @@ jobs:
                 await page.locator('.village-close').click();assert(!(await tip.isVisible()));
                 await spots.first().locator('span').click();await page.screenshot({path:'screenshots/village-tooltip-'+width+'.png'});
                 await page.keyboard.press('Escape');
+              }
+              if(width===1440){
+                const motionPage=await browser.newPage({viewport:{width:1440,height:768},reducedMotion:'no-preference'});
+                const requested=[];
+                motionPage.on('request',r=>{if(r.url().includes('/assets/village-motion-'))requested.push(r.url())});
+                await motionPage.goto('http://localhost:8765/');
+                assert.equal(requested.length,0,'No eager animation transfers');
+                for(const key of ['accordion','fiddle','lantern','stout','dancer']){
+                  const marker=motionPage.locator('[data-village="'+key+'"] span');
+                  await marker.scrollIntoViewIfNeeded();await marker.hover();
+                  const overlay=motionPage.locator('.village-motion-overlay[data-motion="'+key+'"]');
+                  await overlay.waitFor({state:'visible'});
+                  assert(await overlay.evaluate(e=>e.complete&&e.naturalWidth>0&&getComputedStyle(e).pointerEvents==='none'));
+                  assert.equal(await motionPage.locator('.village-motion-overlay').count(),1);
+                  assert(await overlay.evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.left>=s.left-1&&r.top>=s.top-1&&r.right<=s.right+1&&r.bottom<=s.bottom+1}));
+                  await motionPage.mouse.move(1,1);
+                  await overlay.waitFor({state:'detached'});
+                }
+                assert.equal(requested.length,5);
+                await motionPage.emulateMedia({reducedMotion:'reduce'});
+                await motionPage.locator('[data-village="fiddle"] span').click();
+                await motionPage.locator('#village-tooltip').waitFor({state:'visible'});
+                await motionPage.waitForTimeout(300);
+                assert.equal(await motionPage.locator('.village-motion-overlay').count(),0);
+                await motionPage.close();
               }
               assert.equal(await page.locator('#join .join-intro p').count(),2);
               assert(await page.locator('.community-name-ja .phrase').evaluateAll(nodes=>nodes.length===3&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap')),'Community title word break');
