@@ -4,6 +4,7 @@ from io import BytesIO
 import hashlib,json,re,zipfile
 from PIL import Image
 from prepare_layered_poster import prepare_poster
+from correct_dancer_alpha import correct_dancer
 
 ARCHIVE_SHA='e743f8d429b18c719ff09613b3c8b25005fb03eb8e5d68bb02f909022e0df262'
 MANIFEST_SHA='5770a9c78dae97334148e592636610bd22e80df3255d35e0ce06c849bc728bdf'
@@ -34,6 +35,7 @@ def install():
                 for i in range(im.n_frames):im.seek(i);im.load()
             Path('assets',name).write_bytes(data)
         texts={n:z.read(n).decode('utf-8') for n in TEXTS-{'manifest.json'}}
+    correct_dancer(Path('assets'),m)
     texts['scene.html'],texts['scene.js.html'],texts['scene.css']=prepare_poster(m,texts['scene.html'],texts['scene.js.html'],texts['scene.css'])
     htmlp=Path('index.html');html=htmlp.read_text()
     html,n=re.subn(r'<div class="village-view".*?(?=<div id="village-tooltip")',lambda _:texts['scene.html'],html,count=1,flags=re.S);assert n==1
@@ -43,6 +45,6 @@ def install():
     assert html.count('data-character="clap"')==1 and 'data-village="lantern"' not in html
     htmlp.write_text(html)
     css=Path('style.css');css.write_text(css.read_text()+'\n'+texts['scene.css']+'\n#session .session-visual img{width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}\n')
-    Path('layered-release-manifest.json').write_bytes(manifest)
+    Path('layered-release-manifest.json').write_text(json.dumps(m,indent=2,ensure_ascii=False)+'\n')
     print('LAYERED_ASSETS_VERIFIED: 31 files, 11 independent character animations, fairy, lantern and real session photograph.')
 if __name__=='__main__':install()
