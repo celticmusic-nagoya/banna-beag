@@ -149,7 +149,7 @@ jobs:
           printf '%s\n' '972530d9d9392b207f2c301ad9aaf317ea31737cad5086ebe3f6c9c38f2962a6  assets/village-hero.webp' '09245744feb82eca8bd241afd283b8a853ec33e5fc2e16e406d5ba92cb39cf66  assets/village-hero-small.webp' | sha256sum -c -
       - name: Install exact director-approved layered animation and Curragh photograph
         run: |
-          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py scripts/restore_lantern_motion.py scripts/install_background_v6.py scripts/install_furniture_v7.py scripts/prepare_layered_poster.py
+          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py scripts/restore_lantern_motion.py scripts/install_background_v6.py scripts/install_furniture_v7.py scripts/prepare_layered_poster.py scripts/refine_village_seating.py
           python3 scripts/install_layered_village.py
       - uses: actions/upload-artifact@v4
         with:
@@ -210,6 +210,8 @@ jobs:
               assert.equal(await spots.count(),12);
               assert.equal(await page.locator('[data-character]').count(),11);
               assert.equal(await page.locator('[data-furniture]').count(),5);
+              assert.equal(await page.locator('[data-character="bouzouki"]').evaluate(e=>e.style.top),'53.135%');
+              assert.equal(await page.locator('[data-village="bouzouki"]').evaluate(e=>e.style.getPropertyValue('--y')),'80.340%');
               assert.equal(await page.locator('.village-table').count(),0);
               assert.deepEqual(await page.locator('[data-furniture],[data-character]').evaluateAll(ns=>ns.map(n=>n.dataset.furniture||n.dataset.character)),['shadows','rear','whistle','flute','mid','harp','fiddle','bodhran','dancer','accordion','concertina','bouzouki','front','props','clap','stout']);
               assert(await page.locator('[data-furniture]').evaluateAll(ns=>ns.every(n=>n.hidden&&!n.hasAttribute('src')&&getComputedStyle(n).pointerEvents==='none')));
@@ -281,7 +283,8 @@ jobs:
                   if(key==='dancer')await motionPage.screenshot({path:'screenshots/dancer-alpha-1440.png'});
                   assert.equal(await motionPage.locator('.village-poster').isVisible(),false);
                   assert(await motionPage.locator('[data-furniture]').evaluateAll(ns=>ns.every(n=>!n.hidden&&n.complete&&n.naturalWidth===1672&&n.naturalHeight===941)));
-                  if(key==='dancer')await motionPage.screenshot({path:'screenshots/furniture-v7-live-1440.png'});
+                  if(key==='dancer')await motionPage.screenshot({path:'screenshots/furniture-v8-live-1440.png'});
+                  if(key==='bouzouki')assert(await character.evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.bottom>=s.bottom&&r.top>s.top}));
                   assert(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.every(n=>!n.hidden&&n.complete&&n.naturalWidth>0)));
                   assert.equal(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.filter(i=>i.getAttribute('src')===i.dataset.motion).length),1);
                   await motionPage.mouse.move(1,1);
