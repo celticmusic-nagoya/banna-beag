@@ -123,6 +123,27 @@ jobs:
         run: |
           python3 -m py_compile scripts/install_session_art.py
           python3 scripts/install_session_art.py
+      - name: Restore exact approved village WebP files from uploaded ZIP
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, zipfile
+          archive=Path('assets/banna-beag-github-assets.zip')
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()=='aa744f4ece3f4b536493d4b4429906ae0e868bd3cf9211cb66c35e45a218b24b'
+          expected={
+              'village-hero.webp':(577392,'972530d9d9392b207f2c301ad9aaf317ea31737cad5086ebe3f6c9c38f2962a6'),
+              'village-hero-small.webp':(244440,'09245744feb82eca8bd241afd283b8a853ec33e5fc2e16e406d5ba92cb39cf66'),
+          }
+          with zipfile.ZipFile(archive) as z:
+              assert len(z.infolist())==2 and set(z.namelist())==set(expected)
+              for name,(size,digest) in expected.items():
+                  assert z.getinfo(name).file_size==size
+                  data=z.read(name)
+                  assert hashlib.sha256(data).hexdigest()==digest
+                  assert data[:4]==b'RIFF' and data[8:12]==b'WEBP'
+                  Path('assets',name).write_bytes(data)
+                  print(name,size,digest,'PASS')
+          PY
       - name: Verify exact director-approved village artwork
         run: |
           printf '%s\n' '972530d9d9392b207f2c301ad9aaf317ea31737cad5086ebe3f6c9c38f2962a6  assets/village-hero.webp' '09245744feb82eca8bd241afd283b8a853ec33e5fc2e16e406d5ba92cb39cf66  assets/village-hero-small.webp' | sha256sum -c -
