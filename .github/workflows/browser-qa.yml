@@ -268,7 +268,22 @@ jobs:
               assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
               const artRegistered=require('node:fs').existsSync('session-art.zip');
               assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),artRegistered?/水彩イラスト/:/水彩調/);
-              if(width<=700)assert.match(await page.locator('.photo-hero').evaluate(i=>getComputedStyle(i).backgroundImage),/hero-session-mobile\.webp/);
+              assert.equal(await page.locator('.village-landscape').count(),1);
+              assert.equal(await page.locator('.village-hero').evaluate(e=>getComputedStyle(e).backgroundImage),'none');
+              assert(await page.locator('.village-picture').evaluate(e=>{const r=e.getBoundingClientRect();return r.width>0&&r.left>=0&&r.right<=innerWidth+1}));
+              assert(await page.locator('.village-activity img').evaluate(async i=>{i.loading='eager';await i.decode();return i.naturalWidth>0}));
+              if(width===390||width===1440){
+                const discovery=page.locator('.village-discovery');
+                await discovery.scrollIntoViewIfNeeded();
+                await discovery.click();
+                assert.match(await page.locator('.village-discovery-note').innerText(),/シャムロック/);
+                await page.emulateMedia({reducedMotion:'reduce'});
+                await discovery.focus();await page.keyboard.press('Enter');
+                assert.equal(await discovery.evaluate(e=>getComputedStyle(e).animationName),'none');
+                assert.match(await page.locator('.village-discovery-note').innerText(),/音楽村/);
+                await page.emulateMedia({reducedMotion:'no-preference'});
+                await page.locator('.village-hero').screenshot({path:'screenshots/village-hero-'+width+'.png'});
+              }
               const frames=await page.locator('#gallery .gallery figure').evaluateAll(items=>items.map(i=>({top:i.getBoundingClientRect().top,margin:getComputedStyle(i).marginTop,fit:getComputedStyle(i.querySelector('img')).objectFit})));
               assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
               if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
