@@ -71,7 +71,8 @@ if(id!==serial||motion.matches||document.hidden)return;for(const s of targets)s.
 scene.dataset.sessionPlaying=String(all)}"""
 FAIRY="""<script>(()=>{const scene=document.querySelector('.village-scene'),fairy=scene.querySelector('.village-fairy'),sprite=fairy.querySelector('img'),motion=matchMedia('(prefers-reduced-motion: reduce)');let visible=false,timer;
 const pressed=()=>fairy.getAttribute('aria-pressed')==='true';function clear(){clearTimeout(timer)}
-function hide(){clear();fairy.hidden=true;fairy.classList.remove('is-crossing')}
+function hide(){clear();fairy.hidden=true;fairy.classList.remove('is-crossing');sprite.src='assets/village-fairy-still.webp'}
+function syncSprite(){if(fairy.hidden)return;sprite.src=visible&&!document.hidden&&!motion.matches&&!pressed()?'assets/village-fairy-dance.webp':'assets/village-fairy-still.webp'}
 function schedule(first=false){clear();if(!visible||document.hidden||pressed())return;if(motion.matches){sprite.src='assets/village-fairy-still.webp';fairy.style.removeProperty('left');fairy.style.removeProperty('top');fairy.hidden=false;return}timer=setTimeout(spawn,first?6500+Math.random()*4500:15000+Math.random()*22000)}
 function spawn(){if(!visible||document.hidden||motion.matches||pressed())return;// Keep the v10 timed encounter, using a clear route for each composition.
 const points=matchMedia('(max-width:760px)').matches
@@ -80,15 +81,16 @@ const points=matchMedia('(max-width:760px)').matches
 if(Math.random()<.5)points.reverse();
 points.forEach((p,i)=>{fairy.style.setProperty('--fx'+i,p[0]+'%');fairy.style.setProperty('--fy'+i,p[1]+'%')});fairy.style.setProperty('--fairy-duration',(9+Math.random()*5)+'s');fairy.style.removeProperty('left');fairy.style.removeProperty('top');sprite.style.transform=points[1][0]<points[0][0]?'scaleX(-1)':'';sprite.src='assets/village-fairy-dance.webp';fairy.hidden=false;fairy.classList.remove('is-crossing');void fairy.offsetWidth;fairy.classList.add('is-crossing')}
 fairy.addEventListener('animationend',e=>{if(e.target!==fairy||e.animationName!=='village-fairy-cross'||pressed())return;hide();schedule()});
-const observer=new IntersectionObserver(entries=>{const was=visible;visible=entries[0].isIntersecting;if(visible&&!was)schedule(true);else if(!visible&&!pressed())hide()},{threshold:.05});observer.observe(scene);
+const observer=new IntersectionObserver(entries=>{const was=visible;visible=entries[0].isIntersecting;if(visible&&!was)schedule(true);else if(!visible){if(!pressed())hide();else syncSprite()}},{threshold:.05});observer.observe(scene);
 new MutationObserver(records=>{
+if(!fairy.hidden)syncSprite();
 if(pressed()||motion.matches||!records.some(record=>record.oldValue==='true'))return;
 if(!visible||document.hidden)hide();
 else if(!fairy.classList.contains('is-crossing'))schedule();
 }).observe(fairy,{attributeFilter:['aria-pressed'],attributeOldValue:true});
 motion.addEventListener('change',()=>{hide();schedule(true)});
 matchMedia('(max-width:760px)').addEventListener('change',()=>{if(!pressed()){hide();schedule(true)}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&!pressed())hide();else if(fairy.hidden)schedule(true)});addEventListener('pagehide',()=>{clear();observer.disconnect()})})();</script>"""
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!pressed())hide();else if(fairy.hidden)schedule(true);else syncSprite()});addEventListener('pagehide',()=>{clear();observer.disconnect()})})();</script>"""
 STYLE="""
 .village-tooltip{box-sizing:border-box;width:min(340px,calc(100% - 16px));padding:.72rem 2.3rem .78rem .9rem;background:rgba(255,249,233,.78);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);border-color:#86957980;box-shadow:0 3px 12px #263e3026}
 .village-tooltip h2{line-height:1.45;text-wrap:balance}

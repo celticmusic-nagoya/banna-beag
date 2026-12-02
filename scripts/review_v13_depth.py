@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
 from refine_v14_wildlife import prepare_wildlife
+from refine_v15_layers import prepare_layers
 approval=json.loads(Path("scripts/v13_adoption.json").read_text())
 assert approval["version"]=="v13" and approval["status"]=="approved"
 assert approval["source_archive_sha256"]=="9112584a0f0a3f2737b7a646a087a786ac579c1b8762ee27e74d5233c7ad33c1"
@@ -80,6 +81,7 @@ old_sheep = 'data-ambient="assets/village-sheep.webp"'
 assert html.count(old_bg) == 1 and html.count(old_sheep) == 2
 html = html.replace(old_bg, 'data-load="assets/village-background-v14.webp"')
 html = html.replace(old_sheep, 'data-ambient="assets/village-sheep-grazing-v14.webp"')
+html = prepare_layers(A, html, m)
 addition='\n/* v13 original-character depth and contact-shadow review */\n'
 for k,(sat,con,bright) in filters.items():
     addition+=f'.layered-village [data-character="{k}"]{{filter:saturate({sat}) contrast({con}) brightness({bright})}}\n'
@@ -105,10 +107,14 @@ budgets={}
 for layout,rects,sz in [('landscape',D,(1672,941)),('portrait',P,(900,1350))]:
     canvas=img('village-background-v14' if layout=='landscape' else 'village-portrait-background')
     assert canvas.size==sz
+    prefix = 'village-furniture-' if layout == 'landscape' else 'village-portrait-'
     for k in m['render_order']:
         if k in keys:
             layer,xy=contained(k,rects[k]);canvas.alpha_composite(layer,xy)
-        else:canvas.alpha_composite(img(('village-furniture-' if layout=='landscape' else 'village-portrait-')+k))
+            if k == 'concertina':
+                canvas.alpha_composite(img(prefix + 'chair-front-v15'))
+        else:
+            canvas.alpha_composite(img(prefix + ('rear-v15' if k == 'rear' else k)))
     settings=[('village-poster',sz,508916),('village-poster-small',(836,471),134910)] if layout=='landscape' else [('village-portrait-poster',(640,960),170384)]
     for name,size,budget in settings:
         poster=canvas.convert('RGB').resize(size,Image.Resampling.LANCZOS)
@@ -121,6 +127,18 @@ for layout,rects,sz in [('landscape',D,(1672,941)),('portrait',P,(900,1350))]:
         print('V13_POSTER_BUDGET',name,budgets[name])
 assert all(sha(p)==digest for p,digest in original.items() if re.match(r'village-(character|still)-',p.name))
 m['v13_depth_candidate']={'status':'approved','approval_record':'scripts/v13_adoption.json','base_artifact':15569626892,'landscape':D,'portrait':P,'portrait_markers':markers,'filters':filters,'contact_shadows':shadows,'poster_budgets':budgets,'notes':'Existing 22 character asset bytes retained; approved v13 layout, grading and contact shadows. Publication requires exact-main QA.'}
+m['v15_revision']['render_order'] = m['render_order'].copy()
+m['v15_revision']['render_order'].insert(m['render_order'].index('concertina')+1, 'chair-front-v15')
+for poster in budgets:
+    path = A / (poster + '.webp')
+    m['v15_revision'].setdefault('posters', {})[path.name] = {'sha256': sha(path), 'bytes': path.stat().st_size}
+v15_approval = Path('scripts/v15_adoption.json')
+if v15_approval.is_file() or event != 'pull_request':
+    review = json.loads(v15_approval.read_text())
+    revision = m['v15_revision']
+    assert review['status'] == 'approved'
+    assert review['files'] == revision['files'] and review['posters'] == revision['posters']
+    revision['status'] = 'approved'
 m['v12_distance_candidate']['status']='adopted_as_v13_source'
 m_path.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
 print('V13_DEPTH_PASS: exact source sprites, depth, contact shadows, poster budgets; no publication')

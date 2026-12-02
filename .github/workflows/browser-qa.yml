@@ -255,34 +255,44 @@ jobs:
                 assert.deepEqual(await sheep.boundingBox(),sheepBox,'Grazing sheep should keep its feet planted');
                 assert(!(await sheep.screenshot()).equals(firstPose),'A grazing pose must visibly change in Chromium');
                 const bird=w.locator('.village-bird').first();
-                const before=await bird.evaluate(e=>getComputedStyle(e).transform);
+                assert.equal(await w.locator('.village-bird').evaluateAll(ns=>new Set(ns.map(i=>i.currentSrc)).size),2);
+                const before=await bird.evaluate(e=>{
+                  const matrix=new DOMMatrix(getComputedStyle(e).transform);
+                  if(matrix.a!==1||matrix.b!==0||matrix.c!==0||matrix.d!==1)throw Error('Bird may only translate');
+                  return matrix.e;
+                });
                 await ambient.waitForTimeout(400);
-                assert.notEqual(await bird.evaluate(e=>getComputedStyle(e).transform),before,'Bird must move');
+                assert(await bird.evaluate(e=>new DOMMatrix(getComputedStyle(e).transform).e)>before,'Bird must move in the same direction');
                 await ambient.emulateMedia({reducedMotion:'reduce'});
                 await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>!i.hasAttribute('src')));
                 assert.equal(await w.isVisible(),false);
                 await ambient.emulateMedia({reducedMotion:'no-preference'});
                 await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>i.complete&&i.naturalWidth>0&&i.getAttribute('src')===i.dataset.ambient));
+                await ambient.locator('footer').scrollIntoViewIfNeeded();
+                await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient],.village-flame')].every(i=>!i.hasAttribute('src')));
+                await ambient.locator('.village-hint').scrollIntoViewIfNeeded();
+                await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient],.village-flame')].every(i=>i.complete&&i.naturalWidth>0));
                 await ambient.close();
               }
-              assert.equal(await page.locator('[data-furniture]').count(),5);
+              assert.equal(await page.locator('[data-furniture]').count(),6);
               assert.equal(await page.locator('[data-character="bouzouki"]').evaluate(e=>e.style.top),'53.135%');
               assert.equal(await page.locator('[data-village="bouzouki"]').evaluate(e=>e.style.getPropertyValue('--y')),'80.340%');
               assert.equal(await page.locator('.village-table').count(),0);
-              assert.deepEqual(await page.locator('[data-furniture],[data-character]').evaluateAll(ns=>ns.map(n=>n.dataset.furniture||n.dataset.character)),['shadows','rear','whistle','flute','mid','harp','fiddle','bodhran','dancer','accordion','concertina','bouzouki','front','props','clap','stout']);
+              assert.deepEqual(await page.locator('[data-furniture],[data-character]').evaluateAll(ns=>ns.map(n=>n.dataset.furniture||n.dataset.character)),['shadows','rear','whistle','flute','mid','harp','fiddle','bodhran','dancer','accordion','concertina','chair-front-v15','bouzouki','front','props','clap','stout']);
               assert(await page.locator('[data-furniture]').evaluateAll(ns=>ns.every(n=>n.hidden&&!n.hasAttribute('src')&&getComputedStyle(n).pointerEvents==='none')));
               assert.equal(await page.locator('[data-village="lantern"]').count(),0);
               assert.equal(await page.locator('[data-village="castle"]').evaluate(e=>e.style.getPropertyValue('--x')),'86.7%');
               if(width<=760)assert.equal(await page.locator('[data-village="castle"]').evaluate(e=>getComputedStyle(e).getPropertyValue('--x').trim()),'87.8889%');
               assert.equal(await page.locator('.village-flame').count(),1);
               const flame=page.locator('.village-flame');
-              assert(await flame.evaluate(async i=>{await i.decode();return i.naturalWidth>0&&getComputedStyle(i).mixBlendMode==='normal'&&getComputedStyle(i).pointerEvents==='none'&&getComputedStyle(i).zIndex==='1'}));
+              assert(await flame.evaluate(i=>i.hasAttribute('data-flame-motion')&&getComputedStyle(i).mixBlendMode==='normal'&&getComputedStyle(i).pointerEvents==='none'&&getComputedStyle(i).zIndex==='1'));
               assert.equal(await page.locator('[data-village="lantern"]').count(),0);
               if(width===1440){
                 const flamePage=await browser.newPage({viewport:{width:1440,height:900},reducedMotion:'no-preference'});
                 await flamePage.goto('http://localhost:8765/');
                 const f=flamePage.locator('.village-flame');
-                await f.scrollIntoViewIfNeeded();
+                await flamePage.locator('.village-hint').scrollIntoViewIfNeeded();
+                await f.waitFor({state:'visible'});
                 await f.evaluate(i=>i.decode());
                 const snapshots=[];
                 for(let k=0;k<5;k++){snapshots.push(await f.screenshot());await flamePage.waitForTimeout(137)}
@@ -618,3 +628,20 @@ jobs:
         with:
           name: lighthouse-report
           path: lighthouse/
+
+      - name: Record independent village review in Chromium
+        if: github.event_name == 'pull_request'
+        run: |
+          comparison=()
+          if [[ ! -f scripts/v15_adoption.json ]]; then
+            comparison+=(--compare-v14)
+          fi
+          python3 scripts/audit_village_contact.py --release release --out village-video-review/frame-audit "${comparison[@]}"
+          python3 -m http.server 8767 --directory release &
+          node scripts/record_village_review.cjs http://localhost:8767/
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: village-video-review
+          path: village-video-review/
+          if-no-files-found: error

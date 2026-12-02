@@ -314,7 +314,8 @@ h1,h2,h3{text-wrap:balance}
 @keyframes village-flight {
   0% {opacity:0;transform:translate(0,0)}
   9%, 47% {opacity:.72}
-  56%, 100% {opacity:0;transform:translate(var(--flight-distance),-14%)}
+  56% {opacity:0}
+  100% {opacity:0;transform:translate(var(--flight-distance),-14%)}
 }
 .layered-village .village-fairy {left:7%;top:38%}
 @media(max-width:760px) {
@@ -371,3 +372,5 @@ h1,h2,h3{text-wrap:balance}
   .village-intro .next-event strong {margin:0;font-size:1.25rem}
   .village-intro .next-event-name {line-height:1.45}
 }
+
+.layered-village picture.village-flame-picture[hidden] {display:none}

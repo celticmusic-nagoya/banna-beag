@@ -3,6 +3,7 @@ import hashlib, json, os, re
 from pathlib import Path
 from zipfile import ZipFile
 from PIL import Image, ImageSequence
+from refine_v15_layers import AMBIENT_CONTROLLER
 
 approval=json.loads(Path("scripts/v13_adoption.json").read_text())
 assert approval["version"]=="v13" and approval["status"]=="approved"
@@ -53,7 +54,7 @@ with ZipFile(p) as z:
     html=html.replace(anchor,wildlife+anchor,1)
     scripts=[s for s in re.findall(r'<script(?:\s[^>]*)?>.*?</script>',archived_html,flags=re.S) if "[data-ambient]" in s]
     assert len(scripts)==1 and html.count("</body>")==1 and "[data-ambient]" not in html
-    html=html.replace("</body>",scripts[0]+"</body>",1)
+    html=html.replace("</body>",AMBIENT_CONTROLLER+"</body>",1)
     old='.layered-village [data-character="harp"]{left:-1.3333%!important;top:39.8519%!important;width:27.2222%!important;height:26.0000%!important}'
     new='.layered-village [data-character="harp"]{left:0.0000%!important;top:39.9259%!important;width:30.0000%!important;height:29.4815%!important}'
     assert css.count(old)==1 and new in archived_css
