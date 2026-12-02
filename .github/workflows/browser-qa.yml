@@ -207,6 +207,14 @@ jobs:
           p.write_text(html)
           print('CASTLE_EXPLANATION_REMOVED: background and all 11 character layers retained')
           PY
+      - name: Generate review-only v18 dancer animation
+        run: python3 scripts/review_v18_motion.py
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && github.event_name == 'pull_request' }}
+        with:
+          name: v18-dancer-review
+          path: v18-review/
+          if-no-files-found: warn
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'

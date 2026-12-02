@@ -1,0 +1,18 @@
+{
+  "version": "v18",
+  "status": "approved",
+  "source": {
+    "sha256": "48bb34467e43b09ae68b110d65859e74003c8ca8a67e192172473397bb62fad0",
+    "bytes": 337770
+  },
+  "candidate": {
+    "sha256": "369f3a49cccbacede5be80ce35953773967619a6078a0798de007935b99ed484",
+    "bytes": 413864
+  },
+  "review_head": "a1d4febb63a0fa7f1f7a6b5596c5df8f38af48e8",
+  "review_run_id": 46898198524,
+  "final_review_head": "89a65c82adb225d2a7d47fab3e1e09b89f996ee2",
+  "final_review_run_id": 46902963841,
+  "authorization": "ok：v18のダンサーを正式採用し、main統合・公開・公開後QAを実行してください。",
+  "scope": "dancer motion only; stout and all other existing artwork unchanged"
+}
