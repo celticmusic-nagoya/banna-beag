@@ -149,7 +149,7 @@ jobs:
           printf '%s\n' '972530d9d9392b207f2c301ad9aaf317ea31737cad5086ebe3f6c9c38f2962a6  assets/village-hero.webp' '09245744feb82eca8bd241afd283b8a853ec33e5fc2e16e406d5ba92cb39cf66  assets/village-hero-small.webp' | sha256sum -c -
       - name: Install exact director-approved layered animation and Curragh photograph
         run: |
-          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py scripts/restore_lantern_motion.py scripts/install_background_v6.py scripts/install_furniture_v7.py scripts/prepare_layered_poster.py scripts/refine_village_seating.py scripts/install_responsive_v9.py
+          python3 -m py_compile scripts/install_layered_village.py scripts/correct_dancer_alpha.py scripts/restore_lantern_motion.py scripts/install_background_v6.py scripts/install_furniture_v7.py scripts/prepare_layered_poster.py scripts/refine_village_seating.py scripts/install_responsive_v9.py scripts/install_village_v10.py
           python3 scripts/install_layered_village.py
       - uses: actions/upload-artifact@v4
         with:
@@ -289,8 +289,14 @@ jobs:
                   assert(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.every(n=>!n.hidden&&n.complete&&n.naturalWidth>0)));
                   assert.equal(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.filter(i=>i.getAttribute('src')===i.dataset.motion).length),1);
                   await motionPage.mouse.move(1,1);
-                  await motionPage.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.still},key);
+                  if(key!=='clap')await motionPage.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.still},key);
                 }
+                await motionPage.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0));
+                assert.equal(await motionPage.locator('.layered-village').getAttribute('data-session-complete'),'true');
+                await motionPage.locator('.village-session-toggle').click();
+                await motionPage.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.still));
+                await motionPage.locator('.village-session-toggle').click();
+                await motionPage.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.motion));
                 assert.equal(new Set(requested).size,11);
                 await motionPage.emulateMedia({reducedMotion:'reduce'});
                 await motionPage.locator('[data-village="clap"] span').click();
@@ -309,6 +315,9 @@ jobs:
                   assert(await phone.locator('[data-furniture]').evaluateAll(ns=>ns.every(i=>i.currentSrc.includes('village-portrait-')&&i.naturalWidth===900&&i.naturalHeight===1350)));
                   await phone.locator('.village-close').tap();
                 }
+                await phone.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.motion&&i.complete));
+                await phone.locator('.village-session-toggle').tap();
+                await phone.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.still));
                 await phone.setViewportSize({width:1024,height:768});
                 await phone.locator('[data-village="dancer"] span').tap();
                 await phone.waitForFunction(()=>document.querySelector('.layered-village').dataset.layout==='landscape');
@@ -351,7 +360,19 @@ jobs:
                 await movingPage.locator('.village-close').click();
                 assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationPlayState),'running');
                 assert.equal(await movingPage.locator('#village-tooltip').isVisible(),false);
+                const route=await moving.evaluate(e=>[0,1,2,3,4].map(i=>[e.style.getPropertyValue('--fx'+i),e.style.getPropertyValue('--fy'+i)]));
+                assert(new Set(route.map(p=>p[0])).size>=3&&new Set(route.map(p=>p[1])).size>=3);
+                assert(await moving.locator('img').evaluate(e=>Number(getComputedStyle(e).opacity)<.85));
                 await movingPage.close();
+                const touchFairy=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+                await touchFairy.clock.install();await touchFairy.goto('http://localhost:8765/');
+                await touchFairy.locator('.village-scene').scrollIntoViewIfNeeded();await touchFairy.clock.fastForward(12000);
+                const tf=touchFairy.locator('.village-fairy');await tf.waitFor({state:'visible'});
+                await tf.focus();await touchFairy.keyboard.press('Enter');
+                assert.equal(await tf.evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
+                await touchFairy.locator('.village-close').tap();
+                assert.equal(await tf.evaluate(e=>getComputedStyle(e).animationPlayState),'running');
+                await touchFairy.close();
               }
               assert(await page.locator('h1,h2,h3,#about p,.community-cta').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')),'Text overflow regression');
               assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'favicon.svg');
