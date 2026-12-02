@@ -3,7 +3,11 @@ import hashlib,io,json,os,re
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
-assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
+approval=json.loads(Path("scripts/v13_adoption.json").read_text())
+assert approval["version"]=="v13" and approval["status"]=="approved"
+assert approval["source_archive_sha256"]=="9112584a0f0a3f2737b7a646a087a786ac579c1b8762ee27e74d5233c7ad33c1"
+event=os.environ.get("GITHUB_EVENT_NAME")
+assert event=="pull_request" or (event in ("push","workflow_dispatch") and os.environ.get("GITHUB_REF")=="refs/heads/main"), "Only PR QA or main QA may build approved release"
 A=Path('assets')
 sha=lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 m_path=Path('layered-release-manifest.json')
@@ -104,6 +108,7 @@ for layout,rects,sz in [('landscape',D,(1672,941)),('portrait',P,(900,1350))]:
         budgets[name]={'quality':q,'bytes':len(data),'budget':budget}
         print('V13_POSTER_BUDGET',name,budgets[name])
 assert all(sha(p)==digest for p,digest in original.items() if re.match(r'village-(character|still)-',p.name))
-m['v13_depth_candidate']={'status':'not_adopted','base_artifact':15569626892,'landscape':D,'portrait':P,'portrait_markers':markers,'filters':filters,'contact_shadows':shadows,'poster_budgets':budgets,'notes':'Existing 22 character asset bytes retained; review only.'}
+m['v13_depth_candidate']={'status':'approved','approval_record':'scripts/v13_adoption.json','base_artifact':15569626892,'landscape':D,'portrait':P,'portrait_markers':markers,'filters':filters,'contact_shadows':shadows,'poster_budgets':budgets,'notes':'Existing 22 character asset bytes retained; approved v13 layout, grading and contact shadows. Publication requires exact-main QA.'}
+m['v12_distance_candidate']['status']='adopted_as_v13_source'
 m_path.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
 print('V13_DEPTH_PASS: exact source sprites, depth, contact shadows, poster budgets; no publication')

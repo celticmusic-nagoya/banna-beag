@@ -173,9 +173,9 @@ jobs:
           p.write_text(html)
           print('Release HTML includes exact CSS; stale external stylesheet cannot break hero layout')
           PY
-      - name: Install exact unapproved v12 candidate for PR-only review
+      - name: Install exact approved v13 source archive and village-only overlay
         run: python3 scripts/install_v11_harp_review.py
-      - name: Generate v13 perspective and ground-contact review from verified v12 assets
+      - name: Generate approved v13 perspective and ground-contact release from verified v12 assets
         run: python3 scripts/review_v13_depth.py
       - name: Verify approved photo assets
         run: |

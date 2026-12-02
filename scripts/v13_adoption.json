@@ -1,0 +1,10 @@
+{
+  "version": "v13",
+  "status": "approved",
+  "visual_approval": "User explicitly replied ok to the v13 layout, original-style grading and contact-shadow preview on 2026-12-02 JST",
+  "review_head": "55836b629988f68029a5162a34801ef798aeacc7",
+  "review_run_id": 46811527089,
+  "source_archive_sha256": "9112584a0f0a3f2737b7a646a087a786ac579c1b8762ee27e74d5233c7ad33c1",
+  "publication_condition": "Required browser QA on final PR; exact main QA and existing verified Pages deployment",
+  "scope": "Existing v12 sprites, approved v13 layout, grading, contact shadows and budget-limited posters only"
+}
