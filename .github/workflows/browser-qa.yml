@@ -472,7 +472,12 @@ jobs:
                     await p.locator('.village-scene').scrollIntoViewIfNeeded();await p.clock.fastForward(12000);
                     const f=p.locator('.village-fairy');await f.waitFor({state:'visible'});
                     assert.equal(await f.getAttribute('data-encounter'),expected);
-                    await p.screenshot({path:`screenshots/fairy-v16-${size.width}-${expected}.png`});
+                    // Capture the full illustration, not a viewport that can clip the table.
+                    await f.evaluate(e=>{const a=e.getAnimations()[0];a.pause();a.currentTime=a.effect.getTiming().duration*.5});
+                    const scene=p.locator('.village-scene');
+                    await scene.screenshot({path:`screenshots/fairy-v16-${size.width}-${expected}.png`,animations:'allow'});
+                    assert(await f.evaluate(e=>{const r=e.querySelector('img').getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom}),'Fairy artwork must stay in scene');
+                    await f.evaluate(e=>e.getAnimations()[0].play());
                     await f.dispatchEvent('pointerenter',{pointerType:'mouse'});
                     assert.equal(await f.getAttribute('aria-pressed'),'false');
                     await f.focus();await p.keyboard.press('Enter');
