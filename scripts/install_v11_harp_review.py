@@ -1,7 +1,8 @@
-"""Install exact unapproved v11 candidate only for PR QA. Fail closed."""
+"""Install exact unapproved v12 candidate only for PR QA. Fail closed."""
 import hashlib, json, os
 from pathlib import Path
 from zipfile import ZipFile
+from PIL import Image, ImageSequence
 
 assert os.environ.get("GITHUB_EVENT_NAME")=="pull_request", "Unapproved candidate must never enter main build"
 p=Path("banna-v12-distance-patch.zip")
@@ -22,4 +23,28 @@ with ZipFile(p) as z:
     for name in changed: Path(name).write_bytes(z.read(name))
     manifest=json.loads(Path("layered-release-manifest.json").read_text())
     assert manifest["v12_distance_candidate"]["status"]=="not_adopted"
-    print("V12_CANDIDATE_EXACT: 77 checks, draft PR QA only")
+    timings=[180,150,180,180,150,180]
+    for name, count, unique, expected in [
+        ("character-whistle",6,6,timings),
+        ("character-flute",6,6,timings),
+        ("character-harp",6,6,timings),
+        ("bird",4,2,[180,140,180,140]),
+        ("sheep",6,6,[300,280,300,280,300,280])
+    ]:
+        with Image.open("assets/village-"+name+".webp") as im:
+            assert im.n_frames==count and im.info.get("loop")==0, name
+            hashes=set()
+            durations=[]
+            bottoms=set()
+            for frame in ImageSequence.Iterator(im):
+                rgba=frame.convert("RGBA")
+                bbox=rgba.getbbox()
+                assert bbox and bbox[0]>0 and bbox[1]>0 and bbox[2]<rgba.width and bbox[3]<rgba.height, (name,bbox)
+                hashes.add(sha(rgba.tobytes()))
+                durations.append(frame.info.get("duration"))
+                bottoms.add(bbox[3])
+            assert len(hashes)==unique and durations==expected, name
+            if name.startswith("character-"):
+                assert len(bottoms)==1, (name,bottoms)
+            print("V12_FRAME_PASS",name,count,durations)
+    print("V12_CANDIDATE_EXACT: 77 checks, frame/alpha/timing/ground checks, draft PR QA only")
