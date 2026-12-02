@@ -60,7 +60,10 @@ with ZipFile(p) as z:
     css=css.replace(old,new,1)
     marker="/* v12 distance and ambient wildlife candidate */"
     assert archived_css.count(marker)==1 and marker not in css
-    css+="\n"+archived_css[archived_css.index(marker):]
+    # Retain the pinned character registration, but use the maintained wildlife CSS.
+    registration, separator, _ = archived_css[archived_css.index(marker):].partition(" .village-wildlife{")
+    assert separator
+    css += "\n" + registration
     html,n=re.subn(r'(<style data-release-css>).*?(</style>)',lambda mt:mt[1]+css+mt[2],html,flags=re.S)
     assert n==1
     h.write_text(html); c.write_text(css)

@@ -61,7 +61,7 @@ def apply_v10(scene,js,css):
 SESSION_UPDATE="""async function update(){const id=++serial,active=scene.querySelector('.village-spot[aria-pressed="true"]')?.dataset.village,known=sprites.some(s=>s.dataset.character===active);
 if(known){visited.add(active);scene.dataset.discovered=String(visited.size)}
 if(!completed&&visited.size===sprites.length&&!active&&!scene.querySelector('.village-fairy[aria-pressed="true"]')){completed=true;playing=true;scene.dataset.sessionComplete='true'}
-updateControl();const all=completed&&playing&&!motion.matches&&!document.hidden;
+updateControl();const all=completed&&playing&&!motion.matches&&!document.hidden;if(!all)scene.dataset.sessionPlaying='false';
 const desired=new Set(!motion.matches&&!document.hidden?(all?sprites.map(s=>s.dataset.character):known?[active]:[]):[]);
 for(const s of sprites)if(!desired.has(s.dataset.character)&&s.getAttribute('src')===s.dataset.motion)s.src=s.dataset.still;
 if(!desired.size)return;try{await hydrate()}catch{return}if(id!==serial||motion.matches||document.hidden)return;
@@ -72,14 +72,19 @@ scene.dataset.sessionPlaying=String(all)}"""
 FAIRY="""<script>(()=>{const scene=document.querySelector('.village-scene'),fairy=scene.querySelector('.village-fairy'),sprite=fairy.querySelector('img'),motion=matchMedia('(prefers-reduced-motion: reduce)');let visible=false,timer;
 const pressed=()=>fairy.getAttribute('aria-pressed')==='true';function clear(){clearTimeout(timer)}
 function hide(){clear();fairy.hidden=true;fairy.classList.remove('is-crossing')}
-function schedule(first=false){clear();if(!visible||document.hidden||pressed())return;if(motion.matches){sprite.src='assets/village-fairy-still.webp';fairy.style.left='5%';fairy.style.top='20%';fairy.hidden=false;return}timer=setTimeout(spawn,first?6500+Math.random()*4500:15000+Math.random()*22000)}
-function spawn(){if(!visible||document.hidden||motion.matches||pressed())return;const edges=[[4,12+Math.random()*74],[96,12+Math.random()*74],[12+Math.random()*76,5],[12+Math.random()*76,95]],start=Math.floor(Math.random()*4),end=(start+1+Math.floor(Math.random()*3))%4;
-const points=[edges[start],[15+Math.random()*70,15+Math.random()*65],[12+Math.random()*76,12+Math.random()*76],[18+Math.random()*64,15+Math.random()*65],edges[end]];
+function schedule(first=false){clear();if(!visible||document.hidden||pressed())return;if(motion.matches){sprite.src='assets/village-fairy-still.webp';fairy.style.removeProperty('left');fairy.style.removeProperty('top');fairy.hidden=false;return}timer=setTimeout(spawn,first?6500+Math.random()*4500:15000+Math.random()*22000)}
+function spawn(){if(!visible||document.hidden||motion.matches||pressed())return;// Keep the v10 timed encounter, using a clear route for each composition.
+const points=matchMedia('(max-width:760px)').matches
+    ?[[43,30],[46,32],[49,33],[52,33.5],[55,32]]
+    :[[3,35],[5,38],[7,40],[9,41],[11,39]];
+if(Math.random()<.5)points.reverse();
 points.forEach((p,i)=>{fairy.style.setProperty('--fx'+i,p[0]+'%');fairy.style.setProperty('--fy'+i,p[1]+'%')});fairy.style.setProperty('--fairy-duration',(9+Math.random()*5)+'s');fairy.style.removeProperty('left');fairy.style.removeProperty('top');sprite.style.transform=points[1][0]<points[0][0]?'scaleX(-1)':'';sprite.src='assets/village-fairy-dance.webp';fairy.hidden=false;fairy.classList.remove('is-crossing');void fairy.offsetWidth;fairy.classList.add('is-crossing')}
 fairy.addEventListener('animationend',e=>{if(e.target!==fairy||e.animationName!=='village-fairy-cross'||pressed())return;hide();schedule()});
 const observer=new IntersectionObserver(entries=>{const was=visible;visible=entries[0].isIntersecting;if(visible&&!was)schedule(true);else if(!visible&&!pressed())hide()},{threshold:.05});observer.observe(scene);
 new MutationObserver(()=>{if(!pressed()&&!motion.matches){if(!visible||document.hidden)hide();else if(!fairy.classList.contains('is-crossing')){hide();schedule()}}}).observe(fairy,{attributes:true,attributeFilter:['aria-pressed']});
-motion.addEventListener('change',()=>{hide();schedule(true)});document.addEventListener('visibilitychange',()=>{if(document.hidden&&!pressed())hide();else if(fairy.hidden)schedule(true)});addEventListener('pagehide',()=>{clear();observer.disconnect()})})();</script>"""
+motion.addEventListener('change',()=>{hide();schedule(true)});
+matchMedia('(max-width:760px)').addEventListener('change',()=>{if(!pressed()){hide();schedule(true)}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!pressed())hide();else if(fairy.hidden)schedule(true)});addEventListener('pagehide',()=>{clear();observer.disconnect()})})();</script>"""
 STYLE="""
 .village-tooltip{box-sizing:border-box;width:min(340px,calc(100% - 16px));padding:.72rem 2.3rem .78rem .9rem;background:rgba(255,249,233,.78);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px);border-color:#86957980;box-shadow:0 3px 12px #263e3026}
 .village-tooltip h2{line-height:1.45;text-wrap:balance}
@@ -87,7 +92,7 @@ STYLE="""
 .village-term{display:inline-block;white-space:nowrap;max-width:100%}
 .layered-village .village-fairy{width:clamp(44px,4vw,60px);height:clamp(44px,4vw,60px);display:grid;place-items:center;transform:translate(-50%,-50%);filter:none}
 .layered-village .village-fairy[hidden]{display:none}
-.layered-village .village-fairy img{width:72%;height:72%;opacity:.76;filter:drop-shadow(0 1px 2px #e3d4a56b);transition:opacity .15s}
+.layered-village .village-fairy img{width:min(68%,38px);height:min(68%,38px);opacity:.76;transition:opacity .15s}
 .layered-village .village-fairy[aria-pressed=true] img,.layered-village .village-fairy:focus-visible img{opacity:1}
 .layered-village .village-fairy.is-crossing{animation:village-fairy-cross var(--fairy-duration,12s) linear both;animation-play-state:running!important}
 .layered-village .village-fairy.is-crossing[aria-pressed=true]{animation-play-state:paused!important}
@@ -96,6 +101,6 @@ STYLE="""
 .village-session-controls[hidden]{display:none}
 .village-session-controls p{margin:0}
 .village-session-toggle{font:inherit;padding:.5rem .8rem;min-height:44px;border:1px solid #829474;background:#f7f0df;color:#2c4938;border-radius:8px;cursor:pointer}
-@media(max-width:760px){.village-tooltip:not([hidden]){background:rgba(255,249,233,.88);padding:.65rem 2.2rem .7rem .8rem;max-width:calc(100vw - 24px);width:auto}.layered-village .village-fairy{width:44px;height:44px}.layered-village .village-fairy img{width:64%;height:64%}}
+@media(max-width:760px){.village-tooltip:not([hidden]){background:rgba(255,249,233,.88);padding:.65rem 2.2rem .7rem .8rem;max-width:calc(100vw - 24px);width:auto}.layered-village .village-fairy{width:44px;height:44px}}
 @media(prefers-reduced-motion:reduce){.layered-village .village-fairy.is-crossing{animation:none!important}.layered-village .village-fairy img{transition:none}}
 """

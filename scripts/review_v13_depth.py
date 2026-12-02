@@ -3,6 +3,7 @@ import hashlib,io,json,os,re
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
+from refine_v14_wildlife import prepare_wildlife
 approval=json.loads(Path("scripts/v13_adoption.json").read_text())
 assert approval["version"]=="v13" and approval["status"]=="approved"
 assert approval["source_archive_sha256"]=="9112584a0f0a3f2737b7a646a087a786ac579c1b8762ee27e74d5233c7ad33c1"
@@ -68,6 +69,12 @@ for k in changed_mobile:
 markers['dancer']=[round(P['dancer'][0]+P['dancer'][2]*.39,2),round(P['dancer'][1]+P['dancer'][3]*.4,2)]
 csspath=Path('style.css');htmlpath=Path('index.html')
 css=csspath.read_text();html=htmlpath.read_text()
+m['v14_wildlife_revision'] = prepare_wildlife(A)
+old_bg = 'data-load="assets/village-background.webp"'
+old_sheep = 'data-ambient="assets/village-sheep.webp"'
+assert html.count(old_bg) == 1 and html.count(old_sheep) == 2
+html = html.replace(old_bg, 'data-load="assets/village-background-v14.webp"')
+html = html.replace(old_sheep, 'data-ambient="assets/village-sheep-grazing-v14.webp"')
 addition='\n/* v13 original-character depth and contact-shadow review */\n'
 for k,(sat,con,bright) in filters.items():
     addition+=f'.layered-village [data-character="{k}"]{{filter:saturate({sat}) contrast({con}) brightness({bright})}}\n'
@@ -91,7 +98,7 @@ html,n=re.subn(r'(<style data-release-css>).*?(</style>)',lambda mt:mt[1]+css+mt
 assert n==1;htmlpath.write_text(html)
 budgets={}
 for layout,rects,sz in [('landscape',D,(1672,941)),('portrait',P,(900,1350))]:
-    canvas=img('village-background' if layout=='landscape' else 'village-portrait-background')
+    canvas=img('village-background-v14' if layout=='landscape' else 'village-portrait-background')
     assert canvas.size==sz
     for k in m['render_order']:
         if k in keys:
