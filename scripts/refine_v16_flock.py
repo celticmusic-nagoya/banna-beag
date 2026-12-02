@@ -12,22 +12,27 @@ def repair(original):
     a = np.asarray(original.convert('RGB')).astype('float32')
     assert a.shape == (941,1672,3)
     xs = np.array([879,900,940,980,1020,1060,1100,1140,1180,1209,1214])
-    top = np.array([251,252,252,261,264,272,280,284,291,295,298])
-    bottom = np.array([281,284,289,293,300,304,309,312,314,314,313])
+    top = np.array([253,253,255,259,265,275,284,289,296,296,298])
+    bottom = np.array([281,281,287,291,298,305,309,311,314,314,313])
     y,x = np.indices(a.shape[:2],dtype=np.float32)
     t = np.interp(x[0],xs,top)
     b = np.interp(x[0],xs,bottom)
-    fraction = np.clip((y-t)/(b-t),0,1)
-    # Transfer small-scale brush texture from untouched grass; do not use the
-    # old inpainted silhouettes or stretch their residual contact shadows.
-    u = (x-879)%78
-    sx = 873+np.where(u<39,u,78-u)
-    sy = 284+.13*(sx-873)+(fraction-.5)*12
-    sample = cv2.remap(a,sx.astype('float32'),sy.astype('float32'),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT101)
-    colors = np.array([[151,172,82],[165,183,84],[184,192,91],[201,198,100],[214,204,107],[218,204,103],[220,207,107],[225,210,111],[222,208,108],[220,205,106],[213,201,103]],dtype='float32')
-    row = np.stack([np.interp(x[0],xs,colors[:,i]) for i in range(3)],axis=1)
-    patch = row[None,:,:]+(fraction[:,:,None]-.35)*np.array([17,12,0],dtype='float32')+(sample-cv2.GaussianBlur(sample,(0,0),4))*.45
-    alpha = np.clip(np.minimum(y-t+5,b+5-y)/8,0,1)*np.clip(np.minimum(x-872,1220-x)/9,0,1)
+    f = np.clip((y-t)/(b-t),0,1)
+    # Reuse the brushwork of the empty downslope meadow, following its
+    # irregular upper/lower contours rather than repeating a narrow texture strip.
+    sx = np.clip(880+(x-879)*.60,880,1080)
+    source_x = [880,900,930,960,980,1000,1020,1040,1060,1080]
+    st = np.interp(sx[0],source_x,[282,285,289,291,294,297,303,307,310,311])
+    sb = np.interp(sx[0],source_x,[308,321,324,327,328,327,327,325,323,321])
+    sy = st+(sb-st)*f
+    sample = cv2.remap(a,sx.astype('float32'),sy.astype('float32'),cv2.INTER_LINEAR)
+    row = np.stack([np.interp(x[0],xs,c) for c in [
+        [164,171,190,199,210,215,218,223,223,222,220],
+        [181,183,190,193,198,203,206,211,211,209,208],
+        [88,87,91,96,100,105,107,110,111,110,109]]],axis=1)
+    low = cv2.GaussianBlur(sample,(0,0),12)
+    patch = row[None,:,:]+(sample-low)*.85+(f[:,:,None]-.5)*np.array([8,5,0])
+    alpha = np.clip(np.minimum(y-t+4,b+4-y)/9,0,1)*np.clip(np.minimum(x-872,1220-x)/9,0,1)
     alpha = alpha[:,:,None]
     pixels = np.rint(a*(1-alpha)+np.clip(patch,0,255)*alpha).astype('uint8')
     assert np.array_equal(pixels[alpha[:,:,0]==0],a[alpha[:,:,0]==0])
