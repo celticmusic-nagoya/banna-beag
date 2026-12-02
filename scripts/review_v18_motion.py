@@ -38,7 +38,14 @@ def intermediate(a,b,t):
     def inverse(f,s):
         u,v=x.copy(),y.copy()
         for _ in range(4):
-            d=remap(f,u,v);u=x-s*d[:,:,0];v=y-s*d[:,:,1]
+            d=remap(f,u,v)
+            # A warp cannot sample the interior from a transparent canvas edge.
+            # Taper the displacement inside the original frame, not by cropping
+            # the resulting silhouette. Every edge retains its endpoint alpha.
+            dx=np.minimum(x,w-1-x)*.85
+            dy=np.minimum(y,h-1-y)*.85
+            u=x-np.clip(s*d[:,:,0],-dx,dx)
+            v=y-np.clip(s*d[:,:,1],-dy,dy)
         return u,v
     ax,ay=inverse(ab,t);bx,by=inverse(ba,1-t)
     aw,bw=remap(a,ax,ay),remap(b,bx,by)
@@ -70,27 +77,6 @@ def main():
     assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request', 'v18 not approved; candidate cannot publish'
     old={p.name:record(p) for p in A.glob('*.webp')}
     mp=Path('layered-release-manifest.json');m=json.loads(mp.read_text())
-    dancer=A/Path(m['characters']['dancer']['motion']).name
-    original,ms=frames(dancer);assert len(original)==6 and min(ms)>=60
-    result=[];durations=[]
-    for i,a in enumerate(original):
-        b=original[(i+1)%len(original)]
-        segment=[ms[i]//3]*3
-        segment[-1]+=ms[i]-sum(segment)
-        result.extend([a,intermediate(a,b,1/3),intermediate(a,b,2/3)])
-        durations.extend(segment)
-    dest=A/'village-character-dancer-v18.webp'
-    imgs=[Image.fromarray(a) for a in result]
-    imgs[0].save(dest,save_all=True,append_images=imgs[1:],duration=durations,loop=0,lossless=True,method=4)
-    actual,timing=frames(dest)
-    assert len(actual)==18 and timing==durations and sum(timing)==sum(ms)
-    assert all(np.array_equal(actual[i*3][:,:,3],original[i][:,:,3]) for i in range(6))
-    for i,fr in enumerate(actual):
-        al=fr[:,:,3];bbox=Image.fromarray(al).getbbox()
-        assert al.min()==0 and al.max()==255 and bbox and bbox[0]>0 and bbox[1]>0 and bbox[2]<al.shape[1] and bbox[3]<al.shape[0],i
-        assert .65<=np.count_nonzero(al>32)/np.count_nonzero(original[i//3][:,:,3]>32)<=1.35,i
-    assert dest.stat().st_size<=900000
-    sheet([(str(i+1)+' / '+str(timing[i])+'ms',Image.fromarray(a)) for i,a in enumerate(actual)],OUT/'dancer-18-frames.png')
     # Include exact original still and every stout motion frame, then inspect
     # underlying compositing layers at the actual stout registration.
     stout=m['characters']['stout'];source=A/Path(stout['motion']).name
@@ -111,6 +97,36 @@ def main():
             items.append((name.replace(prefix,'').replace('village-',''),crop))
         s=sheet(items,OUT/(layout+'-stout-layers.png'),cell=(200,230),cols=3)
         log_preview('V18_STOUT_'+layout.upper()+'_JPEG',s)
+    (OUT/'stout-source-report.json').write_text(json.dumps({'source':old[source.name],'still':old[still.name],'frames':len(sf),'timing_ms':sm,'geometry':{k:geometry[k]['stout'] for k in ('landscape','portrait')}},indent=2)+'\n')
+    print('V18_STOUT_DIAGNOSTIC_READY',source.name,len(sf),sm)
+    dancer=A/Path(m['characters']['dancer']['motion']).name
+    original,ms=frames(dancer);assert len(original)==6 and min(ms)>=60
+    result=[];durations=[]
+    for i,a in enumerate(original):
+        b=original[(i+1)%len(original)]
+        segment=[ms[i]//3]*3
+        segment[-1]+=ms[i]-sum(segment)
+        result.extend([a,intermediate(a,b,1/3),intermediate(a,b,2/3)])
+        durations.extend(segment)
+    dest=A/'village-character-dancer-v18.webp'
+    imgs=[Image.fromarray(a) for a in result]
+    imgs[0].save(dest,save_all=True,append_images=imgs[1:],duration=durations,loop=0,lossless=True,method=4)
+    actual,timing=frames(dest)
+    assert len(actual)==18 and timing==durations and sum(timing)==sum(ms)
+    assert all(np.array_equal(actual[i*3][:,:,3],original[i][:,:,3]) for i in range(6))
+    dancer_sheet=sheet([(str(i+1)+' / '+str(timing[i])+'ms',Image.fromarray(a)) for i,a in enumerate(actual)],OUT/'dancer-18-frames.png')
+    log_preview('V18_DANCER_FRAMES_JPEG',dancer_sheet)
+    stats=[]
+    for i,fr in enumerate(actual):
+        al=fr[:,:,3];bbox=Image.fromarray(al).getbbox()
+        stats.append({'frame':i+1,'min':int(al.min()),'max':int(al.max()),'bbox':bbox,'visible_pixels':int(np.count_nonzero(al>32))})
+    (OUT/'dancer-alpha-stats.json').write_text(json.dumps(stats,indent=2)+'\n')
+    print('V18_DANCER_ALPHA_STATS',json.dumps(stats))
+    for i,fr in enumerate(actual):
+        al=fr[:,:,3];bbox=Image.fromarray(al).getbbox()
+        assert al.min()==0 and al.max()==255 and bbox and bbox[0]>0 and bbox[1]>0 and bbox[2]<al.shape[1] and bbox[3]<al.shape[0],i
+        assert .65<=np.count_nonzero(al>32)/np.count_nonzero(original[i//3][:,:,3]>32)<=1.35,i
+    assert dest.stat().st_size<=900000
     assert all(record(A/name)==r for name,r in old.items()),'Original asset bytes changed'
     html=Path('index.html');h=html.read_text()
     oldref='assets/'+dancer.name
