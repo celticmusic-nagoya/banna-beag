@@ -277,6 +277,7 @@ jobs:
               assert(!((await page.content()).includes('古城のある風景')));
               assert(!((await page.content()).includes('Castle ruins')));
               assert.equal(await page.locator('[data-character]').count(),11);
+              assert.deepEqual(await page.locator('[data-explore-zone]').evaluateAll(ns=>[...new Set(ns.map(n=>n.dataset.exploreZone))]),await page.locator('[data-character]').evaluateAll(ns=>ns.map(n=>n.dataset.character)),'Silhouette stacking order must match actual character DOM order');
               const wildlife=page.locator('.village-wildlife');
               assert.equal(await wildlife.count(),1);
               assert.equal(await wildlife.getAttribute('aria-hidden'),'true');

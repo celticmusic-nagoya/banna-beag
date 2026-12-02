@@ -127,10 +127,13 @@ motion.addEventListener('change',endHint);
 addEventListener('pagehide',()=>{endHint();exploreObserver.disconnect()},{once:true});
 """
 
-def build_touch_zones(root,m):
+def build_touch_zones(root,m,draw_order):
     """Derive actual portrait hit shapes from approved still alpha; no image output."""
-    nodes=[];counts={}
-    for key,(x,y,w,h) in m['v13_depth_candidate']['portrait'].items():
+    nodes=[];counts={};reference={};polygons={}
+    rects=m['v13_depth_candidate']['portrait']
+    assert len(draw_order)==len(set(draw_order))==len(rects) and set(draw_order)==set(rects)
+    for key in draw_order:
+        x,y,w,h=rects[key]
         name=Path(m['characters'][key]['still']).name
         with Image.open(root/name) as im:
             sw,sh=im.size
@@ -140,6 +143,10 @@ def build_touch_zones(root,m):
         mask=cv2.dilate(mask,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
         contours,_=cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
         scale=min(w/sw,h/sh);ox=x+(w-sw*scale)/2;oy=y+(h-sh*scale)/2
+        # Evaluate static portrait alpha and polygon coverage in common 900x1350 coordinates.
+        affine=np.array([[scale,0,ox],[0,scale,oy]],dtype=np.float64)
+        reference[key]=cv2.warpAffine((alpha>=48).astype(np.uint8),affine,(900,1350),flags=cv2.INTER_NEAREST)>0
+        polygons[key]=np.zeros((1350,900),dtype=np.uint8)
         counts[key]=0
         for contour in sorted(contours,key=cv2.contourArea,reverse=True):
             if cv2.contourArea(contour)<max(18,sw*sh*.0008):continue
@@ -150,9 +157,27 @@ def build_touch_zones(root,m):
             polygon=','.join(f'{(px-bx)/bw*100:.2f}% {(py-by)/bh*100:.2f}%' for px,py in points)
             style=f'left:{(ox+bx*scale)/900*100:.5f}%;top:{(oy+by*scale)/1350*100:.5f}%;width:{bw*scale/900*100:.5f}%;height:{bh*scale/1350*100:.5f}%;clip-path:polygon({polygon})'
             nodes.append(f'<span class="v19-touch-zone" data-explore-zone="{key}" style="{style}"></span>')
+            cv2.fillPoly(polygons[key],[np.rint(points*scale+np.array([ox,oy])).astype(np.int32)],1)
             counts[key]+=1
         assert counts[key]>0,key
-    return '<div class="v19-touch-zones" aria-hidden="true">'+''.join(nodes)+'</div>',counts
+    ids={key:i+1 for i,key in enumerate(draw_order)}
+    def composite(layers,order):
+        canvas=np.zeros((1350,900),dtype=np.uint8)
+        for key in order:canvas[layers[key]>0]=ids[key]
+        return canvas
+    truth=composite(reference,draw_order)
+    before=composite(polygons,sorted(draw_order))
+    after=composite(polygons,draw_order)
+    foreground=truth>0
+    total=int(foreground.sum())
+    wrong_before=int(np.count_nonzero(foreground & (truth!=before)))
+    wrong_after=int(np.count_nonzero(foreground & (truth!=after)))
+    confusion_before=int(np.count_nonzero(foreground & (before>0) & (truth!=before)))
+    confusion_after=int(np.count_nonzero(foreground & (after>0) & (truth!=after)))
+    report={'reference_pixels':total,'previous_mismatch_pixels':wrong_before,'ordered_mismatch_pixels':wrong_after,'previous_wrong_player_pixels':confusion_before,'ordered_wrong_player_pixels':confusion_after,'previous_order':sorted(draw_order),'draw_order':draw_order,'scope':'static alpha>=48 vs rasterized contour; excludes furniture, marker hit boxes and motion poses'}
+    assert wrong_after<wrong_before and confusion_after<confusion_before,report
+    print('V19_DEPTH_QA',json.dumps(report))
+    return '<div class="v19-touch-zones" aria-hidden="true">'+''.join(nodes)+'</div>',counts,report
 
 def main():
     event=os.environ.get('GITHUB_EVENT_NAME')
@@ -168,7 +193,8 @@ def main():
         assert h.count(old)==1,old
         h=h.replace(old,new,1)
     one('イラストの印を選ぶと、楽器や小物の解説が開きます。','人物や楽器に触れたり、なぞったりしてみてください。')
-    zones,zone_counts=build_touch_zones(root,m)
+    draw_order=re.findall(r'<img\b[^>]*\bdata-character="([^"]+)"',h)
+    zones,zone_counts,depth_report=build_touch_zones(root,m,draw_order)
     # Insert before the existing focusable markers; their centers keep priority.
     anchor=re.search(r'<button\b[^>]*class="village-spot"[^>]*>',h)
     assert anchor, 'player button anchor missing'
@@ -194,7 +220,7 @@ def main():
     assert all(hashlib.sha256((root/name).read_bytes()).hexdigest()==digest for name,digest in before.items())
     assert len(before)==len(list(root.glob('*.webp')))
     hpath.write_text(h);cpath.write_text(css)
-    m['v19_mobile_review']={'status':'review','base':'cfde6fec5cf14ce3d3e9964f4b077d1b6a495026','unchanged_webp_count':len(before),'card':'compact fixed bottom, pointer-transparent except close','touch':'silhouette-based player drag; blank native vertical scroll; pinch zoom; no permanent mobile markers','silhouette_zones':zone_counts,'artwork':'unchanged'}
+    m['v19_mobile_review']={'status':'review','base':'cfde6fec5cf14ce3d3e9964f4b077d1b6a495026','unchanged_webp_count':len(before),'card':'compact fixed bottom, pointer-transparent except close','touch':'silhouette-based player drag; blank native vertical scroll; pinch zoom; no permanent mobile markers','silhouette_zones':zone_counts,'depth_qa':depth_report,'artwork':'unchanged'}
     mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V19_MOBILE_REVIEW',json.dumps(m['v19_mobile_review']))
 if __name__=='__main__':main()
