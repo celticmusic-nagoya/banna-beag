@@ -74,10 +74,16 @@ def log_preview(label,im):
     print(label+':'+base64.b64encode(p.getvalue()).decode('ascii'))
 def main():
     cv2.setNumThreads(1)
-    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request', 'v18 not approved; candidate cannot publish'
+    event=os.environ.get('GITHUB_EVENT_NAME')
+    assert event=='pull_request' or (event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main'), 'Only PR or main QA may assemble v18'
+    approval_path=Path('scripts/v18_adoption.json')
+    if event!='pull_request':
+        assert approval_path.is_file(), 'v18 not approved; main release prohibited'
+    approval=json.loads(approval_path.read_text()) if approval_path.is_file() else None
     old={p.name:record(p) for p in A.glob('*.webp')}
     mp=Path('layered-release-manifest.json');m=json.loads(mp.read_text())
     dancer=A/Path(m['characters']['dancer']['motion']).name
+    assert old[dancer.name]=={'sha256':'48bb34467e43b09ae68b110d65859e74003c8ca8a67e192172473397bb62fad0','bytes':337770}, 'Unexpected dancer source'
     original,ms=frames(dancer);assert len(original)==6 and min(ms)>=60
     result=[];durations=[]
     for i,a in enumerate(original):
@@ -120,6 +126,13 @@ def main():
         assert al.min()==0 and al.max()==255 and bbox and bbox[0]>0 and bbox[1]>0 and bbox[2]<al.shape[1] and bbox[3]<al.shape[0],i
         assert .65<=np.count_nonzero(al>32)/np.count_nonzero(original[i//3][:,:,3]>32)<=1.35,i
     assert dest.stat().st_size<=900000
+    expected={'sha256':'369f3a49cccbacede5be80ce35953773967619a6078a0798de007935b99ed484','bytes':413864}
+    assert record(dest)==expected, 'Review candidate differs from the tested v18 bytes'
+    if approval is not None:
+        assert approval['version']=='v18' and approval['status']=='approved'
+        assert approval['source']==old[dancer.name] and approval['candidate']==record(dest)
+        assert approval['review_head']=='a1d4febb63a0fa7f1f7a6b5596c5df8f38af48e8'
+        assert approval['review_run_id']==46898198524
     # Match playback on one clock: old six-pose hold versus new 18-cel cycle.
     comparison=[]
     for i,fr in enumerate(actual):
@@ -151,7 +164,7 @@ def main():
     html.write_text(h)
     m['characters']['dancer']['motion']=m['characters']['dancer']['motion'].replace(dancer.name,dest.name)
     m['assets'][dest.name]=record(dest)
-    m['v18_review']={'status':'review','dancer':{'source':old[dancer.name],'candidate':record(dest),'source_frames':6,'output_frames':18,'timing_ms':timing,'method':'bidirectional optical flow, original key pose geometry and exact alpha retained','encoding_attempts':attempts,'rgb_error':errors}}
+    m['v18_review']={'status':'approved' if approval is not None else 'review','dancer':{'source':old[dancer.name],'candidate':record(dest),'source_frames':6,'output_frames':18,'timing_ms':timing,'method':'bidirectional optical flow, original key pose geometry and exact alpha retained','encoding_attempts':attempts,'rgb_error':errors}}
     mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     (OUT/'report.json').write_text(json.dumps(m['v18_review'],indent=2)+'\n')
     print('V18_DANCER_CANDIDATE',json.dumps(m['v18_review']['dancer']))
