@@ -179,6 +179,34 @@ jobs:
         run: python3 scripts/review_v13_depth.py
       - name: Prioritize approved poster and defer decorative motion
         run: python3 scripts/optimize_v17_delivery.py
+      - name: Remove castle explanation from final scene without changing approved artwork
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('index.html')
+          html=p.read_text()
+          def remove_one(pattern, source):
+              result, count=re.subn(pattern, '', source, flags=re.S)
+              assert count==1, (pattern,count)
+              return result
+          html=remove_one(r'<button\b(?=[^>]*\bdata-village="castle")[^>]*>.*?</button>',html)
+          html=remove_one(r'<p><strong>古城のある風景</strong>：.*?</p>',html)
+          html=remove_one(r'\[\s*["\x27]castle["\x27]\s*,[^\[\]]*\]\s*,',html)
+          # The old decorative reaction lookup and portrait positioning are no longer needed.
+          html=re.sub(r',\s*([\'"])castle\1(?=\s*[\],])','',html)
+          html=re.sub(r'(\[)\s*([\'"])castle\2\s*,',r'\1',html)
+          rule=r'\.layered-village\s+\[data-village="castle"\]\s*\{[^{}]*\}'
+          html=re.sub(rule,'',html)
+          c=Path('style.css')
+          css=c.read_text()
+          c.write_text(re.sub(rule,'',css))
+          assert 'data-village="castle"' not in html
+          assert '古城のある風景' not in html and 'Castle ruins' not in html
+          assert len(re.findall(r'<img\b[^>]*\bdata-character="[^"]+"',html))==11
+          p.write_text(html)
+          print('CASTLE_EXPLANATION_REMOVED: background and all 11 character layers retained')
+          PY
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -234,7 +262,10 @@ jobs:
               assert.equal(await page.locator('.festival-pass a').count(),3);
               assert.equal(await page.locator('.irish-details,.village-index').count(),0);
               const spots=page.locator('.village-spot'),tip=page.locator('#village-tooltip');
-              assert.equal(await spots.count(),12);
+              assert.equal(await spots.count(),11);
+              assert.equal(await page.locator('[data-village="castle"]').count(),0);
+              assert(!((await page.content()).includes('古城のある風景')));
+              assert(!((await page.content()).includes('Castle ruins')));
               assert.equal(await page.locator('[data-character]').count(),11);
               const wildlife=page.locator('.village-wildlife');
               assert.equal(await wildlife.count(),1);
@@ -293,8 +324,6 @@ jobs:
               assert.deepEqual(await page.locator('[data-furniture],[data-character]').evaluateAll(ns=>ns.map(n=>n.dataset.furniture||n.dataset.character)),['shadows','rear','whistle','flute','mid','harp','fiddle','bodhran','dancer','accordion','concertina','chair-front-v15','bouzouki','front','props','clap','stout']);
               assert(await page.locator('[data-furniture]').evaluateAll(ns=>ns.every(n=>n.hidden&&!n.hasAttribute('src')&&getComputedStyle(n).pointerEvents==='none')));
               assert.equal(await page.locator('[data-village="lantern"]').count(),0);
-              assert.equal(await page.locator('[data-village="castle"]').evaluate(e=>e.style.getPropertyValue('--x')),'86.7%');
-              if(width<=760)assert.equal(await page.locator('[data-village="castle"]').evaluate(e=>getComputedStyle(e).getPropertyValue('--x').trim()),'87.8889%');
               assert.equal(await page.locator('.village-flame').count(),1);
               const flame=page.locator('.village-flame');
               assert(await flame.evaluate(i=>i.hasAttribute('data-flame-motion')&&getComputedStyle(i).mixBlendMode==='normal'&&getComputedStyle(i).pointerEvents==='none'&&getComputedStyle(i).zIndex==='1'));
