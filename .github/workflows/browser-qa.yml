@@ -175,6 +175,8 @@ jobs:
           PY
       - name: Install exact unapproved v12 candidate for PR-only review
         run: python3 scripts/install_v11_harp_review.py
+      - name: Generate v13 perspective and ground-contact review from verified v12 assets
+        run: python3 scripts/review_v13_depth.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -355,6 +357,9 @@ jobs:
                   const b=phone.locator('[data-village="'+key+'"] span');await b.scrollIntoViewIfNeeded();await b.tap();
                   await phone.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0},key);
                   assert.equal(await phone.locator('.layered-village').getAttribute('data-layout'),'portrait');
+                  if(key==='dancer'||key==='concertina'){
+                    assert(await phone.locator('[data-character="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.height/s.height>.32&&r.height/s.height<.36}),'V13 enlarged portrait character bounds');
+                  }
                   if(key==='whistle'||key==='flute'){
                     assert(await phone.locator('[data-character="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom&&r.height/s.height<.31&&r.height/s.height>.26}),'Full-body perspective bounds portrait');
                   }
