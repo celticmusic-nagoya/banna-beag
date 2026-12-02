@@ -1,6 +1,7 @@
 """Read-only visual evidence for the composed village; numerical flags are not anatomy verdicts."""
 from pathlib import Path
-import argparse, hashlib, json
+import argparse, hashlib, io, json
+from urllib.request import urlopen
 from PIL import Image, ImageDraw, ImageOps
 
 def digest(p):
@@ -45,12 +46,38 @@ def panel(canvas, pos, im, label, size):
     else:
         canvas.paste(im,(x+(w-im.width)//2,y+24+(h-30-im.height)//2))
 
+
+def compare_v14(root, out):
+    base_url = 'https://celticmusic-nagoya.github.io/banna-beag/assets/'
+    sources = {
+        'landscape': ('village-poster.webp', (1672, 941), (1300, 465, 1672, 941),
+                      'cb0e4ab264af655208583523ad90687d3de3340deac97e4c5d82897c732abd09'),
+        'portrait': ('village-portrait-poster.webp', (900, 1350), (595, 790, 900, 1350),
+                     '1196310f79082c1a4b35277bba6c41935b5a36da034e0f0bd640219dc4bf4562'),
+    }
+    for layout, (name, size, box, expected) in sources.items():
+        with urlopen(base_url + name, timeout=30) as response:
+            content = response.read(1_000_000)
+        assert hashlib.sha256(content).hexdigest() == expected, f'Published v14 {name} changed'
+        dimensions = (box[2]-box[0]+22, box[3]-box[1]+35)
+        sheet = Image.new('RGB', (dimensions[0]*2, dimensions[1]), '#f2eee3')
+        for i, (label, source) in enumerate([('Published v14', io.BytesIO(content)),
+                                              ('Review v15', root / name)]):
+            with Image.open(source) as image:
+                crop = image.convert('RGB').resize(size, Image.Resampling.LANCZOS).crop(box)
+                panel(sheet, (i*dimensions[0], 0), crop, label, dimensions)
+        sheet.save(out / f'{layout}-chair-comparison.png')
+
+
 def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--release',type=Path,default=Path('release'))
     parser.add_argument('--out',type=Path,default=Path('village-visual-review'))
+    parser.add_argument('--compare-v14', action='store_true')
     args=parser.parse_args()
     root=args.release/'assets'; out=args.out;out.mkdir(parents=True,exist_ok=True)
+    if args.compare_v14:
+        compare_v14(root, out)
     manifest=args.release/'layered-release-manifest.json'
     m=json.loads(manifest.read_text())
     chars=m['characters'];assert len(chars)==11

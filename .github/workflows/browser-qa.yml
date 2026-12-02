@@ -632,7 +632,11 @@ jobs:
       - name: Record independent village review in Chromium
         if: github.event_name == 'pull_request'
         run: |
-          python3 scripts/audit_village_contact.py --release release --out village-video-review/frame-audit
+          comparison=()
+          if [[ ! -f scripts/v15_adoption.json ]]; then
+            comparison+=(--compare-v14)
+          fi
+          python3 scripts/audit_village_contact.py --release release --out village-video-review/frame-audit "${comparison[@]}"
           python3 -m http.server 8767 --directory release &
           node scripts/record_village_review.cjs http://localhost:8767/
       - uses: actions/upload-artifact@v4

@@ -132,6 +132,13 @@ m['v15_revision']['render_order'].insert(m['render_order'].index('concertina')+1
 for poster in budgets:
     path = A / (poster + '.webp')
     m['v15_revision'].setdefault('posters', {})[path.name] = {'sha256': sha(path), 'bytes': path.stat().st_size}
+v15_approval = Path('scripts/v15_adoption.json')
+if v15_approval.is_file() or event != 'pull_request':
+    review = json.loads(v15_approval.read_text())
+    revision = m['v15_revision']
+    assert review['status'] == 'approved'
+    assert review['files'] == revision['files'] and review['posters'] == revision['posters']
+    revision['status'] = 'approved'
 m['v12_distance_candidate']['status']='adopted_as_v13_source'
 m_path.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
 print('V13_DEPTH_PASS: exact source sprites, depth, contact shadows, poster budgets; no publication')

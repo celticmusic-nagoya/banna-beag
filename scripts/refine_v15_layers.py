@@ -1,10 +1,6 @@
 """Build review-only derivatives from the approved v14 render inputs."""
 import hashlib
-import json
-import os
 import re
-from pathlib import Path
-
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -59,7 +55,7 @@ def redraw_birds(assets):
     assert record(source)['sha256'] == 'f8e4f875db570611f9942da3196f2b22c42f9ba06352c5b55c25a86d68d9495f'
     # The v14 archive alternates two nearly perpendicular silhouettes. Retain its
     # blue-grey/brown watercolor palette while articulating wings around one body.
-    scale = 3
+    scale = 2
     size = (34 * scale, 30 * scale)
     body = Image.new('RGBA', size)
     def polygon(draw, points, color):
@@ -72,12 +68,14 @@ def redraw_birds(assets):
                                   (12,16)], (119,103,82,225))
     body = body.filter(ImageFilter.GaussianBlur(.65))
     frames = []
-    for lift in (9, 5, 0, -4, -7, -4, 0, 4, 8):
+    for lift in (8, 5, 0, -4, -7, -4, 0, 3, 5):
         canvas = Image.new('RGBA', size)
         draw = ImageDraw.Draw(canvas)
-        polygon(draw, [(15,14),(17,11-lift*.42),(26,10-lift*.68),(25,12-lift*.55),
+        polygon(draw, [(15,14),(17,11-lift*.42),(21,10.5-lift*.58),
+                       (26,10-lift*.68),(25,11-lift*.61),(23,12.5-lift*.48),
                        (21,15),(18,16)], (90,107,111,181))
-        polygon(draw, [(15,14),(12,13-lift*.64),(6,13-lift),(7,15-lift*.77),
+        polygon(draw, [(15,14),(12,13-lift*.64),(9,13-lift*.88),(6,13-lift),
+                       (7,14.2-lift*.89),(6.8,14.8-lift*.79),(9,15.7-lift*.67),
                        (11,17-lift*.43),(15,17),(18,15)], (69,82,86,235))
         polygon(draw, [(15,14),(12,14-lift*.57),(8,14-lift*.75),(11,16-lift*.4),
                        (15,16)], (130,128,109,159))
@@ -107,11 +105,7 @@ def redraw_birds(assets):
 
 def prepare_layers(assets, html, manifest):
     files = split_chairs(assets) | redraw_birds(assets)
-    approval_path = Path('scripts/v15_adoption.json')
-    if os.environ.get('GITHUB_EVENT_NAME') != 'pull_request':
-        approval = json.loads(approval_path.read_text())
-        assert approval['status'] == 'approved' and approval['files'] == files
-    manifest['v15_revision'] = {'status': 'approved' if approval_path.is_file() else 'review',
+    manifest['v15_revision'] = {'status': 'review',
                                 'base_main': 'a9be1bd398f4860e859b62c66d7dd9a0db12b9d2', 'files': files}
     for prefix in CHAIRS:
         html = html.replace(f'{prefix}-rear.webp"', f'{prefix}-rear-v15.webp"', 1)
