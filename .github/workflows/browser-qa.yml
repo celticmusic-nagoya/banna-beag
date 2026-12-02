@@ -463,6 +463,28 @@ jobs:
                 assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
                 await gesture.locator('.village-close').tap();
                 await card.waitFor({state:'hidden'});
+                // Start from actual player art outside the old marker and slide.
+                const offCenter=await gesture.evaluate(()=>{
+                  const zone=[...document.querySelectorAll('[data-explore-zone="harp"]')].sort((a,b)=>b.offsetWidth*b.offsetHeight-a.offsetWidth*a.offsetHeight)[0];
+                  const z=zone.getBoundingClientRect(),b=document.querySelector('[data-village="harp"]').getBoundingClientRect();
+                  for(let y=z.top+3;y<z.bottom-3;y+=4)for(let x=z.left+3;x<z.right-3;x+=4){
+                    if(x<=b.right&&x>=b.left&&y<=b.bottom&&y>=b.top)continue;
+                    if(document.elementFromPoint(x,y)?.dataset.exploreZone==='harp')return {x,y,id:3};
+                  }
+                  return null;
+                });
+                assert(offCenter,'Harp silhouette needs reachable points beyond old marker');
+                const zoneScroll=await gesture.evaluate(()=>scrollY);
+                await touch('touchStart',offCenter);
+                await card.waitFor({state:'visible'});
+                assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
+                await touch('touchMove',await center('dancer'));
+                await gesture.waitForFunction(()=>document.querySelector('#village-tooltip h2').textContent==='アイリッシュダンス');
+                await touch('touchEnd',null);
+                assert.equal(await gesture.evaluate(()=>scrollY),zoneScroll,'Silhouette drag should not scroll');
+                console.log('V19_SILHOUETTE_PASS',JSON.stringify(offCenter));
+                await gesture.locator('.village-close').tap();
+                await card.waitFor({state:'hidden'});
                 // A swipe beginning in the open sky uses native vertical scrolling.
                 const blank=await gesture.locator('.village-scene').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width*.53,y:r.top+r.height*.12,id:2}});
                 const nativeBefore=await gesture.evaluate(()=>scrollY);
@@ -473,6 +495,44 @@ jobs:
                 assert(!(await card.isVisible()),'Sky scroll must not open a card');
                 console.log('V19_NATIVE_SCROLL_PASS',nativeBefore,await gesture.evaluate(()=>scrollY));
                 await gesture.close();
+                // Verify actual two-finger browser zoom in a separate clean context.
+                const zoom=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+                await zoom.goto('http://localhost:8765/');
+                await zoom.locator('.village-scene').scrollIntoViewIfNeeded();
+                const zc=await zoom.context().newCDPSession(zoom);
+                const zb=await zoom.locator('.village-scene').boundingBox();
+                const zx=zb.x+zb.width*.5,zy=zb.y+zb.height*.15;
+                const initialScale=await zoom.evaluate(()=>visualViewport.scale);
+                const pair=d=>[{x:zx-d,y:zy,id:1},{x:zx+d,y:zy,id:2}];
+                await zc.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pair(24)});
+                for(const d of [36,48,60,76,92]){
+                  await zc.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pair(d)});
+                  await zoom.waitForTimeout(30);
+                }
+                await zc.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                await zoom.waitForFunction(s=>visualViewport.scale>s*1.1,initialScale);
+                console.log('V19_PINCH_PASS',initialScale,await zoom.evaluate(()=>visualViewport.scale));
+                await zoom.close();
+                // Keep text complete and the bottom stable at representative phone widths.
+                for(const cw of [320,390,760]){
+                  const small=await browser.newPage({viewport:{width:cw,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+                  await small.goto('http://localhost:8765/');
+                  const tip=small.locator('#village-tooltip');
+                  let maxH=0;
+                  for(const key of ['harp','flute','accordion','concertina','fairy']){
+                    const btn=small.locator('[data-village="'+key+'"]');
+                    await btn.waitFor({state:'visible'});
+                    await btn.scrollIntoViewIfNeeded();
+                    await btn.focus();await small.keyboard.press('Enter');
+                    await tip.waitFor({state:'visible'});
+                    const info=await tip.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.querySelector('.village-tooltip-desc');return {w:r.width,h:r.height,bottom:r.bottom,overflow:p.scrollWidth>p.clientWidth+1||p.scrollHeight>p.clientHeight+1,text:p.textContent}});
+                    assert(info.w<=360&&info.h<=150&&Math.abs(info.bottom-(844-8))<=1&&!info.overflow&&info.text.length>15,JSON.stringify({cw,key,info}));
+                    maxH=Math.max(maxH,info.h);
+                    await small.keyboard.press('Escape');await tip.waitFor({state:'hidden'});
+                  }
+                  console.log('V19_CARD_WIDTH_PASS',cw,maxH);
+                  await small.close();
+                }
                 const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
                 await phone.goto('http://localhost:8765/');
                 assert.match(await phone.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);

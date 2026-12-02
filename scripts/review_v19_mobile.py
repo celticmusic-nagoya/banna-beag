@@ -1,11 +1,17 @@
 """v19 mobile interaction-only candidate; preserve every approved WebP byte."""
 import hashlib,json,re,os
 from pathlib import Path
+import cv2
+import numpy as np
+from PIL import Image
 
 STYLE = """
 /* v19: stable mobile information card and invisible, accessible touch targets. */
+.v19-touch-zones{display:none}
 @media(max-width:760px){
  .layered-village{touch-action:pan-y pinch-zoom}
+ .layered-village .v19-touch-zones{display:block;position:absolute;inset:0;z-index:1;pointer-events:none;touch-action:pan-y pinch-zoom}
+ .layered-village .v19-touch-zone{position:absolute;display:block;pointer-events:auto;touch-action:pinch-zoom}
  .layered-village .village-spot{width:clamp(44px,11vw,56px);height:clamp(44px,11vw,56px);touch-action:pinch-zoom}
  .layered-village .village-fairy{touch-action:pinch-zoom}
  .layered-village .village-spot span,.layered-village .village-spot:hover span,.layered-village .village-spot[aria-pressed=true] span,.layered-village .village-spot:focus-visible span{opacity:0;transform:none}
@@ -21,9 +27,10 @@ STYLE = """
   backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
   pointer-events:none;
  }
- .village-tooltip .village-tooltip-en{font-size:11px;line-height:1.2;letter-spacing:.035em}
- .village-tooltip h2{font-size:16px;line-height:1.3;margin:3px 0 4px}
- .village-tooltip .village-tooltip-desc{font-size:13px;line-height:1.5;overflow-wrap:anywhere;text-wrap:pretty}
+ .village-tooltip > [aria-live]{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 8px}
+ .village-tooltip .village-tooltip-en{order:1;font-size:11px;line-height:1.25;letter-spacing:.02em;margin:0;flex:0 1 auto;min-width:0}
+ .village-tooltip h2{order:0;font-size:16px;line-height:1.3;margin:0;flex:0 1 auto;min-width:0}
+ .village-tooltip .village-tooltip-desc{order:2;flex:1 0 100%;font-size:13px;line-height:1.5;overflow-wrap:anywhere;text-wrap:pretty;margin:0}
  .village-tooltip .village-close{pointer-events:auto;touch-action:manipulation;right:0;top:0;min-width:44px;width:44px;height:44px;font-size:19px}
  .village-hint{font-size:.85rem;line-height:1.65;text-wrap:pretty}
 }
@@ -53,18 +60,8 @@ function targetAt(x,y){
  if(x<r.left||x>r.right||y<r.top||y>r.bottom)return null;
  const hit=document.elementFromPoint(x,y)?.closest('.village-spot,.village-fairy');
  if(hit&&scene.contains(hit)&&!hit.hidden)return hit;
- // The marker is only a registration point: also accept touches on the actual
- // character's portrait bounds. Resolve overlap by nearest registered marker.
- let best=null,score=Infinity;
- for(const b of buttons){
-  if(b.hidden||!b.dataset.touchRect)continue;
-  const [bx,by,bw,bh]=b.dataset.touchRect.split(',').map(Number);
-  const px=(x-r.left)/r.width*900,py=(y-r.top)/r.height*1350;
-  if(px<bx||px>bx+bw||py<by||py>by+bh)continue;
-  const q=b.getBoundingClientRect(),d=Math.hypot(x-q.left-q.width/2,y-q.top-q.height/2);
-  if(d<score){score=d;best=b}
- }
- return best;
+ const zone=document.elementFromPoint(x,y)?.closest('[data-explore-zone]');
+ return zone&&scene.contains(zone)?buttons.find(b=>b.dataset.village===zone.dataset.exploreZone&&!b.hidden)||null:null;
 }
 function exploreShow(b){
  if(!b)return;
@@ -78,11 +75,14 @@ function maybeComplete(){
  });
 }
 scene.addEventListener('pointerdown',e=>{
- if(!mobile.matches||e.pointerType!=='touch'||!e.isPrimary)return;
+ if(!mobile.matches||e.pointerType!=='touch')return;
+ if(!e.isPrimary){exploreTouch=null;swallowTouch=null;if(current)close(false);return;}
  endHint();
- const direct=e.target.closest('.village-spot,.village-fairy');
- exploreTouch={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,handled:false};
- if(direct&&scene.contains(direct)&&!direct.hidden){exploreShow(direct);exploreTouch.handled=true}
+ const direct=targetAt(e.clientX,e.clientY);
+ // No gesture ownership from blank scenery: leave native scrolling untouched.
+ if(!direct)return;
+ exploreTouch={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,handled:true};
+ exploreShow(direct)
 });
 scene.addEventListener('pointermove',e=>{
  const t=exploreTouch;
@@ -123,6 +123,33 @@ motion.addEventListener('change',endHint);
 addEventListener('pagehide',()=>{endHint();exploreObserver.disconnect()},{once:true});
 """
 
+def build_touch_zones(root,m):
+    """Derive actual portrait hit shapes from approved still alpha; no image output."""
+    nodes=[];counts={}
+    for key,(x,y,w,h) in m['v13_depth_candidate']['portrait'].items():
+        name=Path(m['characters'][key]['still']).name
+        with Image.open(root/name) as im:
+            sw,sh=im.size
+            alpha=np.asarray(im.convert('RGBA'))[:,:,3]
+        mask=(alpha>=48).astype(np.uint8)
+        # Approximate the silhouette and allow a small edge tolerance.
+        mask=cv2.dilate(mask,cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(7,7)))
+        contours,_=cv2.findContours(mask,cv2.RETR_EXTERNAL,cv2.CHAIN_APPROX_SIMPLE)
+        scale=min(w/sw,h/sh);ox=x+(w-sw*scale)/2;oy=y+(h-sh*scale)/2
+        counts[key]=0
+        for contour in sorted(contours,key=cv2.contourArea,reverse=True):
+            if cv2.contourArea(contour)<max(18,sw*sh*.0008):continue
+            points=cv2.approxPolyDP(contour,1.6,True).reshape(-1,2)
+            if len(points)<3:continue
+            bx,by,bw,bh=cv2.boundingRect(points)
+            if bw<3 or bh<3:continue
+            polygon=','.join(f'{(px-bx)/bw*100:.2f}% {(py-by)/bh*100:.2f}%' for px,py in points)
+            style=f'left:{(ox+bx*scale)/900*100:.5f}%;top:{(oy+by*scale)/1350*100:.5f}%;width:{bw*scale/900*100:.5f}%;height:{bh*scale/1350*100:.5f}%;clip-path:polygon({polygon})'
+            nodes.append(f'<span class="v19-touch-zone" data-explore-zone="{key}" style="{style}"></span>')
+            counts[key]+=1
+        assert counts[key]>0,key
+    return '<div class="v19-touch-zones" aria-hidden="true">'+''.join(nodes)+'</div>',counts
+
 def main():
     event=os.environ.get('GITHUB_EVENT_NAME')
     assert event=='pull_request', 'v19 requires review before main integration'
@@ -137,11 +164,11 @@ def main():
         assert h.count(old)==1,old
         h=h.replace(old,new,1)
     one('イラストの印を選ぶと、楽器や小物の解説が開きます。','人物や楽器に触れたり、なぞったりしてみてください。')
-    # Touch bounds use the approved portrait composition, not regenerated art.
-    for key,rect in m['v13_depth_candidate']['portrait'].items():
-        pattern=r'(<button\b[^>]*\bdata-village="'+re.escape(key)+r'")'
-        h,n=re.subn(pattern,lambda x:x[0]+' data-touch-rect="'+','.join(map(str,rect))+'"',h,count=1)
-        assert n==1,key
+    zones,zone_counts=build_touch_zones(root,m)
+    # Insert before the existing focusable markers; their centers keep priority.
+    anchor=re.search(r'<button\b[^>]*class="village-spot"[^>]*>',h)
+    assert anchor, 'player button anchor missing'
+    h=h[:anchor.start()]+zones+h[anchor.start():]
     pattern=r'<script>\(\(\)=>\{const data=\[\[.*?</script>'
     def controller(match):
         s=match[0]
@@ -163,7 +190,7 @@ def main():
     assert all(hashlib.sha256((root/name).read_bytes()).hexdigest()==digest for name,digest in before.items())
     assert len(before)==len(list(root.glob('*.webp')))
     hpath.write_text(h);cpath.write_text(css)
-    m['v19_mobile_review']={'status':'review','base':'cfde6fec5cf14ce3d3e9964f4b077d1b6a495026','unchanged_webp_count':len(before),'card':'compact fixed bottom, pointer-transparent except close','touch':'registered player drag; blank native vertical scroll; pinch zoom; no permanent mobile markers','artwork':'unchanged'}
+    m['v19_mobile_review']={'status':'review','base':'cfde6fec5cf14ce3d3e9964f4b077d1b6a495026','unchanged_webp_count':len(before),'card':'compact fixed bottom, pointer-transparent except close','touch':'silhouette-based player drag; blank native vertical scroll; pinch zoom; no permanent mobile markers','silhouette_zones':zone_counts,'artwork':'unchanged'}
     mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V19_MOBILE_REVIEW',json.dumps(m['v19_mobile_review']))
 if __name__=='__main__':main()
