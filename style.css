@@ -71,7 +71,7 @@ body{background:#f5f3e9;color:#263e30}header{max-width:1440px;margin:auto;paddin
 .hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:1rem 1.5rem;margin-top:1.5rem}.hero-actions .button{margin:0;padding:1rem 1.4rem}.hero-secondary{color:#fff;display:inline-flex;gap:.5rem;align-items:center;min-height:44px;font-weight:600}.hero-inner{max-width:760px}.photo-hero{background-image:linear-gradient(90deg,rgba(20,39,25,.92),rgba(20,39,25,.36)),url('assets/hero-session.webp')}.next-event{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:1rem 2rem;padding:1.2rem max(6vw,calc((100vw - 1100px)/2));background:#263e30;color:#f5f3e9}.next-event .eyebrow{color:#dce3c5}.next-event strong{font:1.65rem Georgia,serif;white-space:nowrap;margin-right:.7rem}.next-event-name{font-size:.88rem}.next-event a{font-size:.9rem;font-weight:600;white-space:nowrap}.community-cta:hover,.hero-actions .button:hover{background:#dce3c5}.gallery img{background:#dce3c5}nav a{display:inline-flex;align-items:center;min-height:32px}@media(max-width:700px){.next-event{grid-template-columns:1fr auto;gap:.4rem 1rem}.next-event>span:nth-child(2){grid-column:1/-1;grid-row:2}.next-event a{grid-column:2;grid-row:1}.next-event-name{display:block}.hero-actions{gap:.75rem 1rem}.hero-actions .button{padding:.85rem 1rem}.photo-hero{background-image:linear-gradient(90deg,rgba(20,39,25,.94),rgba(20,39,25,.48)),url('assets/hero-session.webp')}}
 
 /* Editorial detail: restrained typography, readable content and clear section transitions. */
-.about-link{grid-column:2;justify-self:start;display:inline-flex;align-items:center;gap:1rem;min-height:44px;font-weight:700;text-decoration:none;border-bottom:1px solid currentColor}.about-link:hover{text-decoration:underline}.session-number{display:inline-block;font:italic 1rem Georgia,serif;color:#536b43;margin-right:.5rem}#session .columns article{padding:1.25rem 0}#session .session-listen{border-top:1px solid #71866a;padding-top:1.5rem;margin-top:1.5rem}#gallery figcaption{font-size:.9rem;line-height:1.6;padding:.85rem 0}#join .community-invite{box-shadow:0 12px 32px rgba(38,62,48,.10)}@media(max-width:700px){.about-link{margin-top:.5rem}#session .session-listen{margin-top:2rem}}
+.about-link{grid-column:2;justify-self:start;display:inline-flex;align-items:center;gap:1rem;min-height:44px;font-weight:700;text-decoration:none;border-bottom:1px solid currentColor}.about-link:hover{text-decoration:underline}#session .columns article{padding:1.25rem 0}#session .session-listen{border-top:1px solid #71866a;padding-top:1.5rem;margin-top:1.5rem}#gallery figcaption{font-size:.9rem;line-height:1.6;padding:.85rem 0}#join .community-invite{box-shadow:0 12px 32px rgba(38,62,48,.10)}@media(max-width:700px){.about-link{margin-top:.5rem}#session .session-listen{margin-top:2rem}}
 
 /* Session editorial photograph: reserve geometry before lazy loading. */
 #session .session-visual{margin:1.5rem 0 0;min-width:0}#session .session-visual img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#dce3c5}#session .session-visual figcaption{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem;font-size:.72rem;letter-spacing:.08em;padding:.6rem 0;border-bottom:1px solid #71866a}#session .session-visual figcaption span{letter-spacing:0}@media(min-width:701px){#session h2{grid-row:2;grid-column:1}#session .session-visual{grid-column:1;grid-row:3/5}#session>.session-listen{grid-column:1/-1;grid-row:5;max-width:none}#session .session-intro{grid-row:2;grid-column:2}#session .columns{grid-row:3/5;grid-column:2}}
@@ -120,7 +120,7 @@ h1,h2,h3{text-wrap:balance}
 .ticket-action{display:inline-flex;align-items:center;gap:1.4rem;position:relative;border:1px solid var(--gold);background:var(--gold);color:var(--ink);text-align:left}.ticket-action small{display:block;font-size:.62rem;letter-spacing:.12em;line-height:1.4}.ticket-action>span:last-child{border-left:1px dashed #536b43;padding-left:1rem;font-size:1.5rem}
 .festival-edition .next-event{background:#263e30;padding-inline:max(5vw,calc((100vw - 1240px)/2))}
 .festival-pass{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0;padding:0 max(5vw,calc((100vw - 1240px)/2));background:#d7b16a;border-block:1px solid #ac874a;color:var(--ink)}
-.festival-pass a{position:relative;display:flex;align-items:center;gap:clamp(.55rem,1.5vw,1.3rem);padding:1.1rem clamp(.65rem,2vw,2rem);min-height:84px;border-right:1px dashed #806637;font-weight:700;text-decoration:none;font-size:1rem;line-height:1.35}.festival-pass a:first-child{border-left:1px dashed #806637}.festival-pass a:hover{background:#e6c98e}.festival-pass a small{display:block;font-size:.67rem;letter-spacing:.15em;margin-bottom:.3rem}.festival-pass .pass-no{font:italic clamp(1.4rem,3vw,2.5rem) Georgia,serif;opacity:.82}.festival-pass a>span:last-child{margin-left:auto}.festival-pass a:focus-visible{outline-offset:-4px}
+.festival-pass a{position:relative;display:flex;align-items:center;gap:clamp(.55rem,1.5vw,1.3rem);padding:1.1rem clamp(.65rem,2vw,2rem);min-height:84px;border-right:1px dashed #806637;font-weight:700;text-decoration:none;font-size:1rem;line-height:1.35}.festival-pass a:first-child{border-left:1px dashed #806637}.festival-pass a:hover{background:#e6c98e}.festival-pass a small{display:block;font-size:.67rem;letter-spacing:.15em;margin-bottom:.3rem}.festival-pass a>span:last-child{margin-left:auto}.festival-pass a:focus-visible{outline-offset:-4px}
 .festival-edition #about,.festival-edition #join{background-color:#dce3c5;background-image:radial-gradient(ellipse at 100% 0%,#edf0dc 0%,transparent 45%)}
 .festival-edition #events .event{border:1px solid #c1cda9;padding:clamp(1rem,3vw,2.4rem);position:relative;background:#304a38}.festival-edition #events .event p:has(time){border-top-style:dashed}.festival-edition #events .event .eyebrow{color:#f0cf8a}
 .festival-edition #join .join-intro{max-width:940px;margin:1.5rem auto 0;font-size:1.08rem;text-wrap:balance}.festival-edition .join-intro p{margin:.25rem 0}.festival-edition #join .community-invite{max-width:760px;border:1px solid #d7b16a;border-radius:0;outline:1px dashed #87996a;outline-offset:-9px;padding:clamp(1.5rem,4vw,3rem)}
@@ -131,7 +131,7 @@ h1,h2,h3{text-wrap:balance}
 @keyframes fairy-spark{from{opacity:0;transform:rotate(calc(var(--i)*72deg)) translateY(0)}25%{opacity:1}to{opacity:0;transform:rotate(calc(var(--i)*72deg)) translateY(-55px)}}
 .fairy-scene.still,.fairy-scene.still *{animation:none!important}.fairy-scene.still .fairy-spark{display:none}
 @media(max-width:900px){.hero-seal{display:none}.festival-pass a{gap:.55rem}}
-@media(max-width:600px){.festival-edition .hero h1{font-size:clamp(2.8rem,11vw,4.5rem)}.festival-pass{padding-inline:4vw}.festival-pass a{padding:.7rem .45rem;min-height:70px;font-size:.82rem;gap:.3rem}.festival-pass .pass-no{display:none}.festival-pass a>span:last-child{font-size:.7rem}.festival-pass a small{font-size:.59rem}.festival-edition #join .join-intro{font-size:1rem;text-wrap:pretty}}
+@media(max-width:600px){.festival-edition .hero h1{font-size:clamp(2.8rem,11vw,4.5rem)}.festival-pass{padding-inline:4vw}.festival-pass a{padding:.7rem .45rem;min-height:70px;font-size:.82rem;gap:.3rem}.festival-pass a>span:last-child{font-size:.7rem}.festival-pass a small{font-size:.59rem}.festival-edition #join .join-intro{font-size:1rem;text-wrap:pretty}}
 
 @media(prefers-reduced-motion:reduce){.fairy-scene,.fairy-scene *{animation:none!important}.fairy-spark{display:none}}
 
@@ -264,3 +264,110 @@ h1,h2,h3{text-wrap:balance}
 .market-post[open] summary::before{content:"−"}
 .market-post-mount{min-width:0;max-width:540px;margin-inline:auto;overflow:hidden}
 #events .market-event>a{max-width:100%;overflow-wrap:anywhere;min-height:44px;align-content:center}
+
+/* The generic scene image rule also applies to nested images. Set explicit
+   sprite boxes so their CSS dimensions describe the distant artwork. */
+.layered-village .village-wildlife {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  pointer-events:none;
+  z-index:1;
+}
+.layered-village .village-wildlife img {
+  position:absolute;
+  width:var(--sprite-width);
+  height:var(--sprite-height);
+  max-width:none;
+  object-fit:contain;
+  border-radius:0;
+  pointer-events:none;
+}
+.village-bird {
+  --sprite-width:1.55%;
+  --sprite-height:2.35%;
+  --flight-distance:16cqw;
+  left:67%;
+  top:10.2%;
+  animation:village-flight 21s linear infinite;
+}
+.village-bird.second {
+  --sprite-width:1.12%;
+  --sprite-height:1.7%;
+  left:62%;
+  top:11.7%;
+  animation-delay:-2s;
+}
+.village-sheep {
+  --sprite-width:1.7%;
+  --sprite-height:2.4%;
+  left:66.2%;
+  top:29.4%;
+}
+.village-sheep.second {
+  --sprite-width:1.25%;
+  --sprite-height:1.9%;
+  left:62.8%;
+  top:28.8%;
+}
+.layered-village {container-type:inline-size}
+@keyframes village-flight {
+  0% {opacity:0;transform:translate(0,0)}
+  9%, 47% {opacity:.72}
+  56%, 100% {opacity:0;transform:translate(var(--flight-distance),-14%)}
+}
+.layered-village .village-fairy {left:7%;top:38%}
+@media(max-width:760px) {
+  .village-bird {
+    --sprite-width:2.8%;
+    --sprite-height:1.65%;
+    --flight-distance:22cqw;
+    left:50%;
+    top:15%;
+  }
+  .village-bird.second {
+    --sprite-width:2.1%;
+    --sprite-height:1.25%;
+    left:53%;
+    top:17%;
+  }
+  .village-sheep {
+    --sprite-width:2.55%;
+    --sprite-height:1.65%;
+    left:62%;
+    top:35.1%;
+  }
+  .village-sheep.second {
+    --sprite-width:1.95%;
+    --sprite-height:1.25%;
+    left:68%;
+    top:35.7%;
+  }
+  .layered-village .village-fairy {left:46%;top:34%}
+}
+@media(prefers-reduced-motion:reduce) {
+  .layered-village .village-wildlife {display:none}
+}
+
+.village-intro .next-event {
+  margin:0 0 .85rem;
+  padding:.4rem clamp(.8rem,2vw,1.35rem);
+  border-radius:9px;
+}
+.village-intro .next-event a {
+  display:inline-flex;
+  align-items:center;
+  gap:.35em;
+  min-height:44px;
+  text-underline-offset:.22em;
+}
+@media(max-width:700px) {
+  .village-intro .next-event {gap:0 .8rem;padding-bottom:.65rem}
+  .village-intro .next-event>span:nth-child(2) {
+    display:flex;
+    align-items:baseline;
+    gap:.6rem;
+  }
+  .village-intro .next-event strong {margin:0;font-size:1.25rem}
+  .village-intro .next-event-name {line-height:1.45}
+}

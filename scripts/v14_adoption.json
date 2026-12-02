@@ -1,0 +1,32 @@
+{
+  "version": "v14",
+  "status": "approved",
+  "visual_approval": "User replied ok to the v14 independent QA and adoption proposal, 2026-12-02 JST.",
+  "review_head": "1fc1c1fc82380796016aaf4e6992a688b06a327c",
+  "review_run_id": 46816549389,
+  "review_artifact_id": 15572553387,
+  "scope": "Localized landscape retouch, grazing sheep derivative, distant bird sizing, fairy route/timing and event placement",
+  "wildlife": {
+    "landscape_background": {
+      "original": {
+        "sha256": "c4462b1b8aa04edc9a35af36e69205f7dc005cade1615c12076d76fd8a35c9e8",
+        "bytes": 604554
+      },
+      "derivative": {
+        "sha256": "57f35a9e2d8b1ce8a2f4c23c63aa6c186b2ba219cc9dc6f708ec6ff99a0d90e1",
+        "bytes": 604730
+      }
+    },
+    "grazing_sheep": {
+      "original": {
+        "sha256": "35ba0e8f172c3f0e0b5f668e6b7bd3fc43a780053a04b0e75728a95fa003a9e2",
+        "bytes": 7286
+      },
+      "derivative": {
+        "sha256": "6b5e8197570eac24133f003346d85ebd6c1a20e735b7ac871b57dd8f799693e2",
+        "bytes": 9354
+      }
+    }
+  },
+  "publication_condition": "Final required PR QA, exact main QA, verified Pages deployment"
+}

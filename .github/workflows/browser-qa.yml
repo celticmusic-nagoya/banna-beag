@@ -213,6 +213,8 @@ jobs:
               assert.equal(await page.locator('#session').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
               assert.equal(await page.locator('.event-venue').count(),3);
               assert.equal(await page.locator('.next-event strong').textContent(),'12.06');
+              assert.equal(await page.locator('.next-event a').getAttribute('href'),'#tsukurite-circus');
+              assert(await page.locator('.next-event').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.village-scene').getBoundingClientRect().top),'Next appearance needs to be visible before the hero artwork');
               const market=page.locator('#tsukurite-circus');
               assert.equal(await market.count(),1);
               assert.equal(await market.locator('time').getAttribute('datetime'),'2026-12-06');
@@ -239,7 +241,19 @@ jobs:
                 await ambient.goto('http://localhost:8765/');
                 const w=ambient.locator('.village-wildlife');
                 await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>i.complete&&i.naturalWidth>0&&i.getAttribute('src')===i.dataset.ambient));
-                assert(await w.locator('img').evaluateAll(ns=>ns.every(n=>getComputedStyle(n).pointerEvents==='none'&&getComputedStyle(n).animationPlayState==='running')));
+                assert(await w.locator('img').evaluateAll(ns=>ns.every(n=>{
+                  const scene=n.closest('.village-scene').getBoundingClientRect();
+                  const sprite=n.getBoundingClientRect();
+                  return sprite.width>0&&sprite.width<scene.width*.035&&sprite.height>0&&sprite.height<scene.height*.03
+                    &&getComputedStyle(n).pointerEvents==='none'&&getComputedStyle(n).animationPlayState==='running';
+                })),'Wildlife must stay at background scale at both breakpoints');
+                const sheep=w.locator('.village-sheep').first();
+                assert.match(await sheep.evaluate(i=>i.currentSrc),/village-sheep-grazing-v14\.webp$/);
+                const sheepBox=await sheep.boundingBox();
+                const firstPose=await sheep.screenshot();
+                await ambient.waitForTimeout(1700);
+                assert.deepEqual(await sheep.boundingBox(),sheepBox,'Grazing sheep should keep its feet planted');
+                assert(!(await sheep.screenshot()).equals(firstPose),'A grazing pose must visibly change in Chromium');
                 const bird=w.locator('.village-bird').first();
                 const before=await bird.evaluate(e=>getComputedStyle(e).transform);
                 await ambient.waitForTimeout(400);
@@ -399,8 +413,12 @@ jobs:
                 await movingPage.clock.install();
                 await movingPage.goto('http://localhost:8765/');
                 await movingPage.locator('.village-scene').scrollIntoViewIfNeeded();
-                await movingPage.clock.fastForward(12000);
                 const moving=movingPage.locator('.village-fairy');
+                assert.equal(await moving.isVisible(),false);
+                await movingPage.locator('[data-village="bouzouki"]').focus();
+                await movingPage.keyboard.press('Enter');
+                await movingPage.keyboard.press('Escape');
+                await movingPage.clock.fastForward(12000);
                 await moving.waitFor({state:'visible'});
                 assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationName),'village-fairy-cross');
                 await moving.focus();
@@ -413,6 +431,10 @@ jobs:
                 assert.equal(await movingPage.locator('#village-tooltip').isVisible(),false);
                 const route=await moving.evaluate(e=>[0,1,2,3,4].map(i=>[e.style.getPropertyValue('--fx'+i),e.style.getPropertyValue('--fy'+i)]));
                 assert(new Set(route.map(p=>p[0])).size>=3&&new Set(route.map(p=>p[1])).size>=3);
+                assert(route.every(([x,y])=>parseFloat(x)<=11&&parseFloat(y)>=35&&parseFloat(y)<=41),'Desktop fairy stays by the left wall');
+                assert(await moving.locator('img').evaluate(i=>getComputedStyle(i).filter==='none'&&i.getBoundingClientRect().width<=38));
+                await moving.evaluate(e=>e.getAnimations()[0].finish());
+                await moving.waitFor({state:'hidden'});
                 await movingPage.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.village-fairy img')).opacity)<.85);
                 await movingPage.close();
                 const touchFairy=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
