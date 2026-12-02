@@ -177,6 +177,8 @@ jobs:
         run: python3 scripts/install_v11_harp_review.py
       - name: Generate approved v13 perspective and ground-contact release from verified v12 assets
         run: python3 scripts/review_v13_depth.py
+      - name: Prioritize approved poster and defer decorative motion
+        run: python3 scripts/optimize_v17_delivery.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -204,6 +206,9 @@ jobs:
               assert.equal(await page.locator('h1').count(),1);
               assert.equal(await page.locator('style[data-release-css]').count(),1);
               assert.equal(await page.locator('link[rel="stylesheet"]').count(),0);
+              assert.equal(await page.locator('link[rel="preload"][as="image"]').count(),2);
+              assert.deepEqual(await page.locator('link[rel="preload"][as="image"]').evaluateAll(ns=>ns.filter(n=>matchMedia(n.media).matches).map(n=>n.getAttribute('href'))),[width<=760?'assets/village-portrait-poster.webp':'assets/village-poster-v16.webp']);
+              assert(await page.locator('img[loading="lazy"]').evaluateAll(ns=>ns.every(n=>n.fetchPriority==='low')));
               assert(await page.locator('.village-scene').evaluate(e=>{const r=e.getBoundingClientRect(),i=e.querySelector('img').getBoundingClientRect(),v=e.closest('.village-view');return r.left>=0&&r.right<=innerWidth+1&&Math.abs(r.width/r.height-(innerWidth<=760?900/1350:1672/941))<.015&&Math.abs(i.width-r.width)<1&&Math.abs(i.height-r.height)<1&&v.scrollWidth<=v.clientWidth+1}),'Hero artwork must be fully visible at all widths');
               assert(await page.locator('.village-spot').first().evaluate(e=>getComputedStyle(e).position==='absolute'),'Hotspot CSS not applied');
               assert(await page.locator('.village-spot span').first().evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=8&&r.width<=11&&r.height>=8&&r.height<=11&&Number(getComputedStyle(e).opacity)<=.7&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'}),'Hotspot marker invisible');
@@ -241,6 +246,9 @@ jobs:
                 const ambient=await browser.newPage({viewport:{width,height:900},reducedMotion:'no-preference'});
                 await ambient.goto('http://localhost:8765/');
                 const w=ambient.locator('.village-wildlife');
+                await ambient.waitForFunction(()=>document.querySelector('.layered-village').dataset.ambientReady==='true');
+                assert(await ambient.locator('.village-poster img').evaluate(i=>i.complete&&i.naturalWidth>0));
+                assert(await ambient.evaluate(()=>performance.getEntriesByType('resource').filter(e=>/village-(portrait-poster|poster-v16)\.webp$/.test(e.name)).length===1),'Only the matching poster is requested');
                 await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>i.complete&&i.naturalWidth>0&&i.getAttribute('src')===i.dataset.ambient));
                 await w.locator('.village-flock').evaluateAll(ns=>Promise.all(ns.map(i=>i.decode())));
                 assert(await w.locator('img').evaluateAll(ns=>ns.every(n=>{
