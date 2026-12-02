@@ -108,6 +108,10 @@ def apply_v16(A,htmlpath,csspath,m_path,m,img,contained,D,keys):
     tags=''.join('<img class="village-flock flock-'+pose+'" src="assets/village-flock-'+pose+'-v16.webp" alt="" decoding="async">' for pose in POSES)
     html,n=re.subn(r'(<div class="village-wildlife"[^>]*>.*?)(</div>)',lambda a:a[1]+tags+a[2],html,count=1,flags=re.S)
     assert n==1
+    # Moving scenery must not trigger hover when it passes a stationary pointer.
+    hover="if(e.pointerType==='mouse'||e.pointerType==='pen'){cancel();if(!pinned)show(b)}"
+    assert html.count(hover)==1
+    html=html.replace(hover,"if(b.dataset.village!=='fairy'&&(e.pointerType==='mouse'||e.pointerType==='pen')){cancel();if(!pinned)show(b)}")
     old='let visible=false,timer;'
     assert html.count(old)==1
     html=html.replace(old,"let visible=false,timer,lastEncounter='';")
