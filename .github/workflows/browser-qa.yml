@@ -451,8 +451,27 @@ jobs:
                 assert.equal(await gesture.evaluate(()=>scrollY),scroll,'Exploration must not scroll the page');
                 assert(await card.evaluate(e=>getComputedStyle(e).pointerEvents==='none'&&getComputedStyle(e.querySelector('button')).pointerEvents==='auto'));
                 await gesture.screenshot({path:'screenshots/v19-mobile-gesture.png'});
+                const closeTarget=await gesture.locator('.village-close').evaluate(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {width:r.width,height:r.height,hit:hit?.closest('.village-close')===e}});
+                assert(closeTarget.hit&&closeTarget.width>=44&&closeTarget.height>=44,'Close must have accessible unobstructed touch target');
                 await gesture.locator('.village-close').tap();
-                assert(!(await card.isVisible()));
+                await card.waitFor({state:'hidden',timeout:3000});
+                await gesture.waitForTimeout(350);
+                assert(!(await card.isVisible()),'Compatibility events must not reopen dismissed card');
+                console.log('V19_GESTURE_PASS',JSON.stringify({box1,box2,scroll,closeTarget}));
+                await gesture.locator('[data-village="harp"] span').tap();
+                await card.waitFor({state:'visible'});
+                assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
+                await gesture.locator('.village-close').tap();
+                await card.waitFor({state:'hidden'});
+                // A swipe beginning in the open sky uses native vertical scrolling.
+                const blank=await gesture.locator('.village-scene').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width*.53,y:r.top+r.height*.12,id:2}});
+                const nativeBefore=await gesture.evaluate(()=>scrollY);
+                await touch('touchStart',blank);
+                for(let i=1;i<=5;i++)await touch('touchMove',{...blank,y:blank.y-i*24});
+                await touch('touchEnd',null);
+                await gesture.waitForFunction(y=>Math.abs(scrollY-y)>20,nativeBefore);
+                assert(!(await card.isVisible()),'Sky scroll must not open a card');
+                console.log('V19_NATIVE_SCROLL_PASS',nativeBefore,await gesture.evaluate(()=>scrollY));
                 await gesture.close();
                 const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
                 await phone.goto('http://localhost:8765/');

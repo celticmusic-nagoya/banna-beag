@@ -24,7 +24,7 @@ STYLE = """
  .village-tooltip .village-tooltip-en{font-size:11px;line-height:1.2;letter-spacing:.035em}
  .village-tooltip h2{font-size:16px;line-height:1.3;margin:3px 0 4px}
  .village-tooltip .village-tooltip-desc{font-size:13px;line-height:1.5;overflow-wrap:anywhere;text-wrap:pretty}
- .village-tooltip .village-close{pointer-events:auto;right:0;top:0;min-width:40px;width:40px;height:44px;font-size:19px}
+ .village-tooltip .village-close{pointer-events:auto;touch-action:manipulation;right:0;top:0;min-width:44px;width:44px;height:44px;font-size:19px}
  .village-hint{font-size:.85rem;line-height:1.65;text-wrap:pretty}
 }
 @keyframes v19-discover{0%,100%{opacity:0}50%{opacity:.85}}
@@ -35,7 +35,18 @@ STYLE = """
 """
 GESTURE = """
 // v19: native one-finger exploration from a player; blank-scene scroll and pinch zoom remain native.
-let exploreTouch=null,swallowTouch=null,exploreHintShown=false,exploreHintTimer;
+let exploreTouch=null,swallowTouch=null,exploreHintShown=false,exploreHintTimer,lastTouchAt=-Infinity;
+document.addEventListener('pointerdown',e=>{
+ if(!mobile.matches||e.pointerType!=='touch'||!e.isPrimary)return;
+ lastTouchAt=performance.now();swallowTouch=null;
+},true);
+// Explicit touch dismissal is independent of compatibility mouse events.
+// Keyboard and mouse still use the original click / focus-restoration route.
+closeButton.addEventListener('pointerup',e=>{
+ if(!mobile.matches||e.pointerType!=='touch'||!e.isPrimary)return;
+ lastTouchAt=performance.now();swallowTouch=null;exploreTouch=null;
+ e.preventDefault();close(false);
+});
 function endHint(){clearTimeout(exploreHintTimer);delete scene.dataset.exploreHint}
 function targetAt(x,y){
  const r=scene.getBoundingClientRect();
@@ -83,7 +94,7 @@ scene.addEventListener('pointermove',e=>{
 });
 function finishExplore(e,cancelled=false){
  const t=exploreTouch;if(!t||t.id!==e.pointerId)return;
- exploreTouch=null;
+ exploreTouch=null;lastTouchAt=performance.now();
  if(!cancelled&&!t.moved&&!t.handled){
   const b=targetAt(e.clientX,e.clientY);if(b){exploreShow(b);t.handled=true}
  }
@@ -95,7 +106,7 @@ scene.addEventListener('pointercancel',e=>finishExplore(e,true));
 scene.addEventListener('click',e=>{
  const t=swallowTouch;
  if(!mobile.matches||!t||performance.now()-t.time>700||e.detail===0)return;
- if(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||(!e.pointerType&&Math.hypot(e.clientX-t.x,e.clientY-t.y)<24)){
+ if(Math.hypot(e.clientX-t.x,e.clientY-t.y)<24&&(e.pointerType==='touch'||e.sourceCapabilities?.firesTouchEvents||!e.pointerType||e.pointerType==='mouse')){
   swallowTouch=null;e.preventDefault();e.stopImmediatePropagation();
  }
 },true);
@@ -139,6 +150,10 @@ def main():
         assert n==1,'mobile positioning controller not found'
         # Never jump the page to reveal the compact fixed card.
         s=re.sub(r"if\(activate&&mobile\.matches&&panel\.getBoundingClientRect\(\)\.bottom>innerHeight\)panel\.scrollIntoView\(\{[^{}]*\}\)",'',s)
+        # Touch compatibility hover must not reopen a just-dismissed card.
+        old="(e.pointerType==='mouse'||e.pointerType==='pen')"
+        assert s.count(old)==1
+        s=s.replace(old,"(e.pointerType==='mouse'||e.pointerType==='pen')&&(!mobile.matches||performance.now()-lastTouchAt>800)")
         assert s.endswith('})();</script>') and 'let current=' in s
         return s[:-len('})();</script>')]+GESTURE+'})();</script>'
     h,n=re.subn(pattern,controller,h,count=1,flags=re.S);assert n==1
