@@ -43,10 +43,22 @@ def split_chairs(assets):
                               + np.asarray(front.getchannel('A'), dtype=int),
                               np.asarray(rear.getchannel('A')))
         assert np.array_equal(np.asarray(Image.composite(front, remaining, mask)), np.asarray(rear))
+        quality = 92 if prefix == 'village-furniture' else 87
+        encoded_bytes = 0
         for tag, image in [('rear-v15', remaining), ('chair-front-v15', front)]:
             dest = assets / f'{prefix}-{tag}.webp'
-            image.save(dest, lossless=True, method=6, exact=True)
-            files[dest.name] = {**record(dest), 'source': source.name, 'source_sha256': record(source)['sha256']}
+            image.save(dest, quality=quality, alpha_quality=100, method=6)
+            with Image.open(dest) as decoded:
+                rgba = np.asarray(decoded.convert('RGBA'))
+            original = np.asarray(image)
+            assert np.array_equal(rgba[:, :, 3], original[:, :, 3]), dest
+            visible = original[:, :, 3] > 15
+            error = np.abs(rgba[:, :, :3][visible].astype(int) - original[:, :, :3][visible])
+            assert error.mean() < 3, (dest, error.mean())
+            files[dest.name] = {**record(dest), 'source': source.name,
+                                'source_sha256': record(source)['sha256'], 'quality': quality}
+            encoded_bytes += files[dest.name]['bytes']
+        assert encoded_bytes <= source.stat().st_size + 1024, (prefix, encoded_bytes)
     return files
 
 
@@ -81,7 +93,7 @@ def redraw_birds(assets):
                        (15,16)], (130,128,109,159))
         canvas = canvas.filter(ImageFilter.GaussianBlur(.75))
         canvas.alpha_composite(body)
-        frames.append(canvas)
+        frames.append(canvas.resize((44, 39), Image.Resampling.LANCZOS))
     durations = [95, 90, 115, 95, 100, 95, 115, 100, 1350]
     files = {}
     for name, phase in [('village-bird-flight-v15.webp', 0), ('village-bird-flight-offset-v15.webp', 4)]:
@@ -97,7 +109,7 @@ def redraw_birds(assets):
                 animation.load()
                 assert animation.info['duration'] == duration
                 assert animation.getchannel('A').getextrema()[0] == 0
-                assert animation.getpixel((28*scale, 13*scale)) == frames[0].getpixel((28*scale, 13*scale))
+                assert animation.getpixel((37, 17)) == frames[0].getpixel((37, 17))
         files[name] = {**record(dest), 'source': source.name, 'source_sha256': record(source)['sha256'],
                        'frame_ms': timing}
     return files
