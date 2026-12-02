@@ -69,7 +69,12 @@ for k in changed_mobile:
 markers['dancer']=[round(P['dancer'][0]+P['dancer'][2]*.39,2),round(P['dancer'][1]+P['dancer'][3]*.4,2)]
 csspath=Path('style.css');htmlpath=Path('index.html')
 css=csspath.read_text();html=htmlpath.read_text()
-m['v14_wildlife_revision'] = prepare_wildlife(A)
+v14_approval=json.loads(Path("scripts/v14_adoption.json").read_text())
+assert v14_approval["version"]=="v14" and v14_approval["status"]=="approved"
+wildlife=prepare_wildlife(A)
+assert wildlife==v14_approval["wildlife"], "Generated wildlife differs from director-approved review artifact"
+m['v14_wildlife_revision'] = {**wildlife, 'status':'approved','approval_record':'scripts/v14_adoption.json','review_artifact':v14_approval['review_artifact_id']}
+print("V14_APPROVED_EXACT: both derivatives match approved SHA-256 and size")
 old_bg = 'data-load="assets/village-background.webp"'
 old_sheep = 'data-ambient="assets/village-sheep.webp"'
 assert html.count(old_bg) == 1 and html.count(old_sheep) == 2
