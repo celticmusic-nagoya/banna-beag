@@ -251,3 +251,16 @@ h1,h2,h3{text-wrap:balance}
 
 /* Candidate local source-derived animation patches. No pointer interception or eager network requests. */
 .village-scene img.village-motion-overlay{position:absolute;display:block;max-width:none;object-fit:fill;pointer-events:none;z-index:0;border-radius:0}.village-scene img.village-motion-overlay[hidden]{display:none}.village-scene.has-local-motion .village-reaction{display:none}@media(prefers-reduced-motion:reduce){.village-scene img.village-motion-overlay{display:none!important}}
+
+/* Compact upcoming market announcement, preserving the existing poster feature. */
+#events .market-event{margin:0 0 clamp(1.75rem,4vw,3.5rem);max-width:none}
+#events .market-event h3{max-width:none;margin:.35rem 0 1.1rem;line-height:1.45;overflow-wrap:anywhere}
+#events .market-title-sub{display:block;font-size:.72em;margin-top:.16em}
+#events .market-hours{display:block;margin-top:.3rem;font-size:.9em}
+#events .market-event>p:not(.eyebrow):not(:has(time)){max-width:52em;line-height:1.9}
+.market-post{margin:1rem 0 0;min-width:0}
+.market-post summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:.6rem;overflow-wrap:anywhere}
+.market-post summary::before{content:"+";font-weight:700}
+.market-post[open] summary::before{content:"−"}
+.market-post-mount{min-width:0;max-width:540px;margin-inline:auto;overflow:hidden}
+#events .market-event>a{max-width:100%;overflow-wrap:anywhere;min-height:44px;align-content:center}

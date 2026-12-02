@@ -203,7 +203,19 @@ jobs:
               assert(await page.locator('#about .phrase').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap'&&n.getBoundingClientRect().width<=n.parentElement.clientWidth)),'Japanese phrase wrapping regression');
               assert.equal(await page.locator('#about').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
               assert.equal(await page.locator('#session').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
-              assert.equal(await page.locator('.event-venue').count(),2);
+              assert.equal(await page.locator('.event-venue').count(),3);
+              assert.equal(await page.locator('.next-event strong').textContent(),'12.06');
+              const market=page.locator('#tsukurite-circus');
+              assert.equal(await market.count(),1);
+              assert.equal(await market.locator('time').getAttribute('datetime'),'2026-12-06');
+              assert.match(await market.locator('.market-hours').textContent(),/10:30〜15:30/);
+              assert.match(await market.textContent(),/会場のBGMとしてアイリッシュ音楽を生演奏/);
+              assert.match(await market.textContent(),/決まったステージ時刻はなく、開催中に随時演奏/);
+              assert.match(await market.locator('.event-venue').textContent(),/はるひ夢の森公園/);
+              assert.equal(await market.locator('a').getAttribute('href'),'https://www.instagram.com/p/DgRKsG5k-6G/');
+              assert.equal(await market.locator('.instagram-media').count(),0);
+              assert.equal(await market.locator('iframe').count(),0);
+              assert(await market.evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('#events .event-feature').getBoundingClientRect().top+1));
               assert.equal(await page.locator('.festival-pass a').count(),3);
               assert.equal(await page.locator('.irish-details,.village-index').count(),0);
               const spots=page.locator('.village-spot'),tip=page.locator('#village-tooltip');
@@ -391,7 +403,7 @@ jobs:
               }
               assert(await page.evaluate(async()=>{const i=new Image();i.src='assets/hero-session-mobile.webp';await i.decode();return i.naturalWidth>0}));
               for(const id of ['about','session','events','join'])assert.equal(await page.locator('#'+id).count(),1);
-              assert.equal(await page.locator('time').count(),2);
+              assert.equal(await page.locator('time').count(),3);
               const line=page.locator('#join .community-cta');
               assert.equal(await line.count(),1);
               assert.equal(await line.getAttribute('href'),'https://line.me/ti/g2/w4f70aZwdCtmUFRIo81Z3ZS6LD4WxnLw9zzJ0Q?utm_source=invitation&utm_medium=link_copy&utm_campaign=default');
@@ -444,6 +456,12 @@ jobs:
                 await page.screenshot({path:'screenshots/session-video-open-390.png',fullPage:true});
                 await page.locator('.reel-player summary').click();
                 assert.equal(await page.locator('.reel-player').getAttribute('open'),null);
+                await market.locator('summary').click();
+                await market.locator('.instagram-media').waitFor({state:'attached'});
+                assert.match(await market.locator('.instagram-media').getAttribute('data-instgrm-permalink'),/DgRKsG5k-6G/);
+                assert.equal(await page.locator('script[src="https://www.instagram.com/embed.js"]').count(),1);
+                await market.locator('summary').click();
+                assert.equal(await market.locator('details').getAttribute('open'),null);
               }
               assert.equal(errors.length,0);
               if(width===1440){
