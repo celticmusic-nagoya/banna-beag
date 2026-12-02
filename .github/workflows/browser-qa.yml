@@ -173,6 +173,10 @@ jobs:
           p.write_text(html)
           print('Release HTML includes exact CSS; stale external stylesheet cannot break hero layout')
           PY
+      - name: Install exact approved v13 source archive and village-only overlay
+        run: python3 scripts/install_v11_harp_review.py
+      - name: Generate approved v13 perspective and ground-contact release from verified v12 assets
+        run: python3 scripts/review_v13_depth.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -225,6 +229,28 @@ jobs:
               const spots=page.locator('.village-spot'),tip=page.locator('#village-tooltip');
               assert.equal(await spots.count(),12);
               assert.equal(await page.locator('[data-character]').count(),11);
+              const wildlife=page.locator('.village-wildlife');
+              assert.equal(await wildlife.count(),1);
+              assert.equal(await wildlife.getAttribute('aria-hidden'),'true');
+              assert.equal(await wildlife.locator('img').count(),4);
+              assert(await wildlife.evaluate(e=>getComputedStyle(e).pointerEvents==='none'));
+              if(width===390||width===1440){
+                const ambient=await browser.newPage({viewport:{width,height:900},reducedMotion:'no-preference'});
+                await ambient.goto('http://localhost:8765/');
+                const w=ambient.locator('.village-wildlife');
+                await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>i.complete&&i.naturalWidth>0&&i.getAttribute('src')===i.dataset.ambient));
+                assert(await w.locator('img').evaluateAll(ns=>ns.every(n=>getComputedStyle(n).pointerEvents==='none'&&getComputedStyle(n).animationPlayState==='running')));
+                const bird=w.locator('.village-bird').first();
+                const before=await bird.evaluate(e=>getComputedStyle(e).transform);
+                await ambient.waitForTimeout(400);
+                assert.notEqual(await bird.evaluate(e=>getComputedStyle(e).transform),before,'Bird must move');
+                await ambient.emulateMedia({reducedMotion:'reduce'});
+                await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>!i.hasAttribute('src')));
+                assert.equal(await w.isVisible(),false);
+                await ambient.emulateMedia({reducedMotion:'no-preference'});
+                await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>i.complete&&i.naturalWidth>0&&i.getAttribute('src')===i.dataset.ambient));
+                await ambient.close();
+              }
               assert.equal(await page.locator('[data-furniture]').count(),5);
               assert.equal(await page.locator('[data-character="bouzouki"]').evaluate(e=>e.style.top),'53.135%');
               assert.equal(await page.locator('[data-village="bouzouki"]').evaluate(e=>e.style.getPropertyValue('--y')),'80.340%');
@@ -303,6 +329,9 @@ jobs:
                   if(key==='dancer')await motionPage.screenshot({path:'screenshots/furniture-v8-live-1440.png'});
                   if(key==='bouzouki')assert(await character.evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.bottom>=s.bottom&&r.top>s.top}));
                   assert(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.every(n=>!n.hidden&&n.complete&&n.naturalWidth>0)));
+                  if(key==='whistle'||key==='flute'){
+                    assert(await character.evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom&&r.height/s.height<.43&&r.height/s.height>.36}),'Full-body perspective bounds desktop');
+                  }
                   assert.equal(await motionPage.locator('[data-character]').evaluateAll(ns=>ns.filter(i=>i.getAttribute('src')===i.dataset.motion).length),1);
                   await motionPage.mouse.move(1,1);
                   if(key!=='clap')await motionPage.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.still},key);
@@ -328,6 +357,12 @@ jobs:
                   const b=phone.locator('[data-village="'+key+'"] span');await b.scrollIntoViewIfNeeded();await b.tap();
                   await phone.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0},key);
                   assert.equal(await phone.locator('.layered-village').getAttribute('data-layout'),'portrait');
+                  if(key==='dancer'||key==='concertina'){
+                    assert(await phone.locator('[data-character="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.height/s.height>.32&&r.height/s.height<.36}),'V13 enlarged portrait character bounds');
+                  }
+                  if(key==='whistle'||key==='flute'){
+                    assert(await phone.locator('[data-character="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom&&r.height/s.height<.31&&r.height/s.height>.26}),'Full-body perspective bounds portrait');
+                  }
                   assert(await phone.locator('[data-furniture]').evaluateAll(ns=>ns.every(i=>i.currentSrc.includes('village-portrait-')&&i.naturalWidth===900&&i.naturalHeight===1350)));
                   await phone.locator('.village-close').tap();
                 }
