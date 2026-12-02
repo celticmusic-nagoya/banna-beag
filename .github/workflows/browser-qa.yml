@@ -215,6 +215,8 @@ jobs:
           name: v18-dancer-review
           path: v18-review/
           if-no-files-found: warn
+      - name: Prepare v19 mobile interaction candidate
+        run: python3 scripts/review_v19_mobile.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -247,7 +249,7 @@ jobs:
               assert(await page.locator('img[loading="lazy"]').evaluateAll(ns=>ns.every(n=>n.fetchPriority==='low')));
               assert(await page.locator('.village-scene').evaluate(e=>{const r=e.getBoundingClientRect(),i=e.querySelector('img').getBoundingClientRect(),v=e.closest('.village-view');return r.left>=0&&r.right<=innerWidth+1&&Math.abs(r.width/r.height-(innerWidth<=760?900/1350:1672/941))<.015&&Math.abs(i.width-r.width)<1&&Math.abs(i.height-r.height)<1&&v.scrollWidth<=v.clientWidth+1}),'Hero artwork must be fully visible at all widths');
               assert(await page.locator('.village-spot').first().evaluate(e=>getComputedStyle(e).position==='absolute'),'Hotspot CSS not applied');
-              assert(await page.locator('.village-spot span').first().evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=8&&r.width<=11&&r.height>=8&&r.height<=11&&Number(getComputedStyle(e).opacity)<=.7&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'}),'Hotspot marker invisible');
+              assert(await page.locator('.village-spot span').first().evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=8&&r.width<=11&&r.height>=8&&r.height<=11&&(innerWidth<=760?Number(getComputedStyle(e).opacity)===0:Number(getComputedStyle(e).opacity)<=.7)&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'}),'Hotspot marker invisible');
               assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal page overflow at initial load');
               assert(await page.locator('#about .phrase').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap'&&n.getBoundingClientRect().width<=n.parentElement.clientWidth)),'Japanese phrase wrapping regression');
               assert.equal(await page.locator('#about').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
@@ -423,6 +425,35 @@ jobs:
                 await motionPage.close();
               }
               if(width===390){
+                const gesture=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+                await gesture.goto('http://localhost:8765/');
+                await gesture.locator('.village-scene').scrollIntoViewIfNeeded();
+                const client=await gesture.context().newCDPSession(gesture);
+                const center=async key=>gesture.locator('[data-village="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,id:1}});
+                const touch=async(type,point)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+                const first=await center('harp'),second=await center('dancer'),third=await center('accordion');
+                const scroll=await gesture.evaluate(()=>scrollY);
+                await touch('touchStart',first);
+                const card=gesture.locator('#village-tooltip');
+                await card.waitFor({state:'visible'});
+                assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
+                const box1=await card.boundingBox();
+                await touch('touchMove',second);
+                await gesture.waitForFunction(()=>document.querySelector('#village-tooltip h2').textContent==='アイリッシュダンス');
+                await touch('touchMove',third);
+                await gesture.waitForFunction(()=>document.querySelector('#village-tooltip h2').textContent==='ボタンアコーディオン');
+                await touch('touchEnd',null);
+                await gesture.waitForTimeout(120);
+                assert(await card.isVisible(),'Touch release must not close the card');
+                const box2=await card.boundingBox();
+                assert(Math.abs(box1.y+box1.height-box2.y-box2.height)<=1,'Stable bottom edge');
+                assert(box2.width<=360&&box2.height<=150&&box2.y+box2.height<=844,'Compact bottom card');
+                assert.equal(await gesture.evaluate(()=>scrollY),scroll,'Exploration must not scroll the page');
+                assert(await card.evaluate(e=>getComputedStyle(e).pointerEvents==='none'&&getComputedStyle(e.querySelector('button')).pointerEvents==='auto'));
+                await gesture.screenshot({path:'screenshots/v19-mobile-gesture.png'});
+                await gesture.locator('.village-close').tap();
+                assert(!(await card.isVisible()));
+                await gesture.close();
                 const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
                 await phone.goto('http://localhost:8765/');
                 assert.match(await phone.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);

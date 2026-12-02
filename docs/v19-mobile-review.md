@@ -1,0 +1,3 @@
+# v19 mobile interaction review
+
+Base v18 cfde6fec5cf14ce3d3e9964f4b077d1b6a495026, published successfully in 46908738219. No asset changes. Smartphone: a compact stable viewport-bottom card, transparent pointer surface except close button, invisible hit targets with temporary discovery glow, touch drag between players, native scrolling from blank scene and pinch zoom. Desktop behavior unchanged. Existing session completion plus mobile release completion without closing. Exact generated HTML and real Chromium CDP touch tests required. No main release until candidate accepted; Android real-device review outstanding.
