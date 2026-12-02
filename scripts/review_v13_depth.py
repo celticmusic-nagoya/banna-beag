@@ -142,3 +142,6 @@ if v15_approval.is_file() or event != 'pull_request':
 m['v12_distance_candidate']['status']='adopted_as_v13_source'
 m_path.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
 print('V13_DEPTH_PASS: exact source sprites, depth, contact shadows, poster budgets; no publication')
+
+from refine_v16_flock import apply_v16
+apply_v16(A,htmlpath,csspath,m_path,m,img,contained,D,keys)

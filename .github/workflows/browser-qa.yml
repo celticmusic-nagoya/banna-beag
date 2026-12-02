@@ -234,13 +234,15 @@ jobs:
               const wildlife=page.locator('.village-wildlife');
               assert.equal(await wildlife.count(),1);
               assert.equal(await wildlife.getAttribute('aria-hidden'),'true');
-              assert.equal(await wildlife.locator('img').count(),4);
+              assert.equal(await wildlife.locator('img').count(),7);
+              assert.equal(await wildlife.locator('.village-flock').count(),3);
               assert(await wildlife.evaluate(e=>getComputedStyle(e).pointerEvents==='none'));
               if(width===390||width===1440){
                 const ambient=await browser.newPage({viewport:{width,height:900},reducedMotion:'no-preference'});
                 await ambient.goto('http://localhost:8765/');
                 const w=ambient.locator('.village-wildlife');
                 await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>i.complete&&i.naturalWidth>0&&i.getAttribute('src')===i.dataset.ambient));
+                await w.locator('.village-flock').evaluateAll(ns=>Promise.all(ns.map(i=>i.decode())));
                 assert(await w.locator('img').evaluateAll(ns=>ns.every(n=>{
                   const scene=n.closest('.village-scene').getBoundingClientRect();
                   const sprite=n.getBoundingClientRect();
@@ -265,7 +267,9 @@ jobs:
                 assert(await bird.evaluate(e=>new DOMMatrix(getComputedStyle(e).transform).e)>before,'Bird must move in the same direction');
                 await ambient.emulateMedia({reducedMotion:'reduce'});
                 await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>!i.hasAttribute('src')));
-                assert.equal(await w.isVisible(),false);
+                assert.equal(await w.isVisible(),true);
+                assert(await w.locator('.village-flock').evaluateAll(ns=>ns.every(i=>i.complete&&i.naturalWidth>0&&getComputedStyle(i).display!=='none')));
+                assert(await w.locator('[data-ambient]').evaluateAll(ns=>ns.every(i=>getComputedStyle(i).display==='none')));
                 await ambient.emulateMedia({reducedMotion:'no-preference'});
                 await ambient.waitForFunction(()=>[...document.querySelectorAll('[data-ambient]')].every(i=>i.complete&&i.naturalWidth>0&&i.getAttribute('src')===i.dataset.ambient));
                 await ambient.locator('footer').scrollIntoViewIfNeeded();
@@ -441,7 +445,8 @@ jobs:
                 assert.equal(await movingPage.locator('#village-tooltip').isVisible(),false);
                 const route=await moving.evaluate(e=>[0,1,2,3,4].map(i=>[e.style.getPropertyValue('--fx'+i),e.style.getPropertyValue('--fy'+i)]));
                 assert(new Set(route.map(p=>p[0])).size>=3&&new Set(route.map(p=>p[1])).size>=3);
-                assert(route.every(([x,y])=>parseFloat(x)<=11&&parseFloat(y)>=35&&parseFloat(y)<=41),'Desktop fairy stays by the left wall');
+                assert(['wall','table','courtyard'].includes(await moving.getAttribute('data-encounter')));
+                assert(route.every(([x,y])=>parseFloat(x)>=3&&parseFloat(x)<=77&&parseFloat(y)>=34&&parseFloat(y)<=93),'Desktop fairy remains inside authored routes');
                 assert(await moving.locator('img').evaluate(i=>getComputedStyle(i).filter==='none'&&i.getBoundingClientRect().width<=38));
                 await moving.evaluate(e=>e.getAnimations()[0].finish());
                 await moving.waitFor({state:'hidden'});
@@ -456,6 +461,21 @@ jobs:
                 await touchFairy.locator('.village-close').tap();
                 assert.equal(await tf.evaluate(e=>getComputedStyle(e).animationPlayState),'running');
                 await touchFairy.close();
+                for(const size of [{width:1440,height:900},{width:390,height:844}]){
+                  for(const [random,expected] of [[.05,'wall'],[.42,'table'],[.85,'courtyard']]){
+                    const p=await browser.newPage({viewport:size,reducedMotion:'no-preference'});
+                    await p.addInitScript(value=>{Math.random=()=>value},random);
+                    await p.clock.install();await p.goto('http://localhost:8765/');
+                    await p.locator('.village-scene').scrollIntoViewIfNeeded();await p.clock.fastForward(12000);
+                    const f=p.locator('.village-fairy');await f.waitFor({state:'visible'});
+                    assert.equal(await f.getAttribute('data-encounter'),expected);
+                    await p.screenshot({path:`screenshots/fairy-v16-${size.width}-${expected}.png`});
+                    await f.evaluate(e=>e.getAnimations()[0].finish());await f.waitFor({state:'hidden'});
+                    await p.clock.fastForward(38000);await f.waitFor({state:'visible'});
+                    assert.notEqual(await f.getAttribute('data-encounter'),expected,'Consecutive encounters must vary');
+                    await p.close();
+                  }
+                }
               }
               assert(await page.locator('h1,h2,h3,#about p,.community-cta').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')),'Text overflow regression');
               assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'favicon.svg');
