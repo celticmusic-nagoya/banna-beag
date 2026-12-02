@@ -542,6 +542,7 @@ jobs:
                 }
                 const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
                 await phone.goto('http://localhost:8765/');
+                await phone.locator('.village-scene').scrollIntoViewIfNeeded();
                 assert.match(await phone.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);
                 for(const key of ['whistle','flute','harp','fiddle','bodhran','dancer','accordion','concertina','bouzouki','clap','stout']){
                   const b=phone.locator('[data-village="'+key+'"] span');await b.scrollIntoViewIfNeeded();await b.tap();
@@ -554,9 +555,17 @@ jobs:
                     assert(await phone.locator('[data-character="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom&&r.height/s.height<.31&&r.height/s.height>.26}),'Full-body perspective bounds portrait');
                   }
                   assert(await phone.locator('[data-furniture]').evaluateAll(ns=>ns.every(i=>i.currentSrc.includes('village-portrait-')&&i.naturalWidth===900&&i.naturalHeight===1350)));
-                  await phone.locator('.village-close').tap();
+                  assert(await phone.locator('#village-tooltip').isVisible(),'The information card must remain open between players');
+                  assert.equal(await phone.locator('#village-tooltip h2').innerText(),(await phone.locator('[data-village="'+key+'"]').getAttribute('aria-label')).replace('の解説',''));
                 }
                 await phone.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.motion&&i.complete));
+                assert.equal(await phone.locator('.layered-village').getAttribute('data-session-complete'),'true');
+                assert.equal(await phone.locator('.layered-village').getAttribute('data-discovered'),'11');
+                assert(await phone.locator('#village-tooltip').isVisible(),'Completing the session must not require manual dismissal');
+                await phone.screenshot({path:'screenshots/v19-session-with-caption.png'});
+                console.log('V19_SESSION_WITHOUT_DISMISS_PASS',11);
+                await phone.locator('.village-close').tap();
+                await phone.locator('#village-tooltip').waitFor({state:'hidden'});
                 await phone.locator('.village-session-toggle').tap();
                 await phone.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.still));
                 await phone.setViewportSize({width:1024,height:768});
