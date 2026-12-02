@@ -415,6 +415,9 @@ jobs:
                 await movingPage.locator('.village-scene').scrollIntoViewIfNeeded();
                 const moving=movingPage.locator('.village-fairy');
                 assert.equal(await moving.isVisible(),false);
+                await movingPage.locator('[data-village="bouzouki"]').focus();
+                await movingPage.keyboard.press('Enter');
+                await movingPage.keyboard.press('Escape');
                 await movingPage.clock.fastForward(12000);
                 await moving.waitFor({state:'visible'});
                 assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationName),'village-fairy-cross');

@@ -81,7 +81,11 @@ if(Math.random()<.5)points.reverse();
 points.forEach((p,i)=>{fairy.style.setProperty('--fx'+i,p[0]+'%');fairy.style.setProperty('--fy'+i,p[1]+'%')});fairy.style.setProperty('--fairy-duration',(9+Math.random()*5)+'s');fairy.style.removeProperty('left');fairy.style.removeProperty('top');sprite.style.transform=points[1][0]<points[0][0]?'scaleX(-1)':'';sprite.src='assets/village-fairy-dance.webp';fairy.hidden=false;fairy.classList.remove('is-crossing');void fairy.offsetWidth;fairy.classList.add('is-crossing')}
 fairy.addEventListener('animationend',e=>{if(e.target!==fairy||e.animationName!=='village-fairy-cross'||pressed())return;hide();schedule()});
 const observer=new IntersectionObserver(entries=>{const was=visible;visible=entries[0].isIntersecting;if(visible&&!was)schedule(true);else if(!visible&&!pressed())hide()},{threshold:.05});observer.observe(scene);
-new MutationObserver(()=>{if(!pressed()&&!motion.matches){if(!visible||document.hidden)hide();else if(!fairy.classList.contains('is-crossing')){hide();schedule()}}}).observe(fairy,{attributes:true,attributeFilter:['aria-pressed']});
+new MutationObserver(records=>{
+if(pressed()||motion.matches||!records.some(record=>record.oldValue==='true'))return;
+if(!visible||document.hidden)hide();
+else if(!fairy.classList.contains('is-crossing'))schedule();
+}).observe(fairy,{attributeFilter:['aria-pressed'],attributeOldValue:true});
 motion.addEventListener('change',()=>{hide();schedule(true)});
 matchMedia('(max-width:760px)').addEventListener('change',()=>{if(!pressed()){hide();schedule(true)}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&!pressed())hide();else if(fairy.hidden)schedule(true)});addEventListener('pagehide',()=>{clear();observer.disconnect()})})();</script>"""

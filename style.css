@@ -357,9 +357,17 @@ h1,h2,h3{text-wrap:balance}
 .village-intro .next-event a {
   display:inline-flex;
   align-items:center;
+  gap:.35em;
   min-height:44px;
   text-underline-offset:.22em;
 }
 @media(max-width:700px) {
   .village-intro .next-event {gap:0 .8rem;padding-bottom:.65rem}
+  .village-intro .next-event>span:nth-child(2) {
+    display:flex;
+    align-items:baseline;
+    gap:.6rem;
+  }
+  .village-intro .next-event strong {margin:0;font-size:1.25rem}
+  .village-intro .next-event-name {line-height:1.45}
 }
