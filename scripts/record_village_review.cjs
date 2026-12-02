@@ -1,5 +1,5 @@
 const assert = require('node:assert/strict');
-const { mkdir, writeFile } = require('node:fs/promises');
+const { mkdir, rename, writeFile } = require('node:fs/promises');
 const { join } = require('node:path');
 const { chromium } = require('playwright');
 
@@ -35,13 +35,13 @@ async function record(browser, name, width, height) {
     event('initial page');
     const scene = page.locator('.village-scene');
     await scene.scrollIntoViewIfNeeded();
-    await scene.screenshot({path:join(files,'poster.png')});
+    const ambientStarted = Date.now();
     const fairy = page.locator('.village-fairy');
     await fairy.waitFor({state:'visible',timeout:17000});
     event('leprechaun appeared');
     await fairy.waitFor({state:'hidden',timeout:17000});
     event('leprechaun departed');
-    const remaining = 35000 - (Date.now()-start);
+    const remaining = 35000 - (Date.now()-ambientStarted);
     if (remaining > 0) await page.waitForTimeout(remaining);
     event('end of ambient observation');
     for (const instrument of players) {
@@ -51,18 +51,15 @@ async function record(browser, name, width, height) {
       await spritesMatch(page,[instrument]);
       event('solo '+instrument);
       await page.waitForTimeout(1450);
-      await scene.screenshot({path:join(files,'solo-'+instrument+'.png')});
       await page.keyboard.press('Escape');
     }
     await spritesMatch(page,players);
     event('all playing');
     await page.waitForTimeout(3500);
-    await scene.screenshot({path:join(files,'all.png')});
     const toggle = page.locator('.village-session-toggle');
     await toggle.click();
     await spritesMatch(page,[]);
     event('stopped');
-    await scene.screenshot({path:join(files,'stopped.png')});
     await page.waitForTimeout(1000);
     await toggle.click();
     await spritesMatch(page,players);
@@ -73,15 +70,14 @@ async function record(browser, name, width, height) {
       touch ? 'landscape' : 'portrait');
     await spritesMatch(page,players);
     event('resized with session playing');
-    await scene.screenshot({path:join(files,'resized.png')});
     await page.waitForTimeout(1500);
     assert.deepEqual(errors,[]);
   } finally {
     const original = await video.path();
     await context.close();
-    const { rename } = require('node:fs/promises');
     await rename(original,join(files,'session.webm'));
     await writeFile(join(files,'timeline.json'),JSON.stringify(events,null,2)+'\n');
+    console.log(name, events.map(({label,ms})=>ms+'ms '+label).join(' | '));
   }
 }
 
