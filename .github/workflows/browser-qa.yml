@@ -209,6 +209,8 @@ jobs:
               assert.equal(await market.count(),1);
               assert.equal(await market.locator('time').getAttribute('datetime'),'2026-12-06');
               assert.match(await market.locator('.market-hours').textContent(),/10:30〜15:30/);
+              assert.match(await market.textContent(),/会場のBGMとしてアイリッシュ音楽を生演奏/);
+              assert.match(await market.textContent(),/決まったステージ時刻はなく、開催中に随時演奏/);
               assert.match(await market.locator('.event-venue').textContent(),/はるひ夢の森公園/);
               assert.equal(await market.locator('a').getAttribute('href'),'https://www.instagram.com/p/DgRKsG5k-6G/');
               assert.equal(await market.locator('.instagram-media').count(),0);
