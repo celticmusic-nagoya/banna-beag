@@ -505,6 +505,15 @@ jobs:
           path: release/
           if-no-files-found: error
 
+      - name: Generate v11 character contact evidence (read-only)
+        run: |
+          python3 scripts/audit_village_contact.py --release release --out v11-visual-review
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v11-character-contact-review
+          path: v11-visual-review/
+          if-no-files-found: error
+
       - name: Lighthouse mobile audit (three cold measurements)
         run: |
           mkdir -p lighthouse
