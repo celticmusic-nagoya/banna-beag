@@ -1,0 +1,105 @@
+{
+  "version": "v15",
+  "status": "approved",
+  "approved": "2026-12-02",
+  "approval": "Director explicit approval (ok) for PR #28 adoption, main integration and public release",
+  "review_head": "e5bdf7440b034bc87c3a6b23daad00b0f0792304",
+  "review_run_id": 46823907067,
+  "review_artifact_id": 15577081820,
+  "review_archive_sha256": "22d99db80fbf6efd05ef226bed8777337f1f3dcb09cdb5fd57e7cc5b43d0d9d9",
+  "files": {
+    "village-furniture-rear-v15.webp": {
+      "sha256": "a35d07bb7f0be859b40221f6a36d07ea972314d32592c66f0bc525b0230fb482",
+      "bytes": 212820,
+      "source": "village-furniture-rear.webp",
+      "source_sha256": "6c51803ba098bdb451696fb56caa998a01621c2420f4bf49ccc2c25f455ec4d9",
+      "quality": 92
+    },
+    "village-furniture-chair-front-v15.webp": {
+      "sha256": "a1a7a20fc9de948840579739f0aafc8d8e4ce47a8ce171d0176f77c67e255a98",
+      "bytes": 41360,
+      "source": "village-furniture-rear.webp",
+      "source_sha256": "6c51803ba098bdb451696fb56caa998a01621c2420f4bf49ccc2c25f455ec4d9",
+      "quality": 92
+    },
+    "village-portrait-rear-v15.webp": {
+      "sha256": "bcb4a76b5f99be04c1b05eccf328ea18f9b464e680829318517d7da96f184c0a",
+      "bytes": 138476,
+      "source": "village-portrait-rear.webp",
+      "source_sha256": "9e4dec60099e2dcbcfab5959282ec7dd323a25e040176851fda4b4ac5d4c3ec1",
+      "quality": 87
+    },
+    "village-portrait-chair-front-v15.webp": {
+      "sha256": "2817a8ab9ad90eb8a00a970c34084b9ea9f048023849d33b66070c90303699ab",
+      "bytes": 17082,
+      "source": "village-portrait-rear.webp",
+      "source_sha256": "9e4dec60099e2dcbcfab5959282ec7dd323a25e040176851fda4b4ac5d4c3ec1",
+      "quality": 87
+    },
+    "village-bird-flight-v15.webp": {
+      "sha256": "3e0983de05bfe0860d35dac4c553e61a680ee041748f7620d6ffa2aa545387cd",
+      "bytes": 8704,
+      "source": "village-bird.webp",
+      "source_sha256": "f8e4f875db570611f9942da3196f2b22c42f9ba06352c5b55c25a86d68d9495f",
+      "frame_ms": [
+        95,
+        90,
+        115,
+        95,
+        100,
+        95,
+        115,
+        100,
+        1350
+      ]
+    },
+    "village-bird-flight-offset-v15.webp": {
+      "sha256": "d277bfb0063aca2d7917a0b4dc2da33b4f6081f6862b3c9079b08fc88df338a0",
+      "bytes": 8742,
+      "source": "village-bird.webp",
+      "source_sha256": "f8e4f875db570611f9942da3196f2b22c42f9ba06352c5b55c25a86d68d9495f",
+      "frame_ms": [
+        100,
+        95,
+        115,
+        100,
+        1350,
+        95,
+        90,
+        115,
+        95
+      ]
+    }
+  },
+  "posters": {
+    "village-poster.webp": {
+      "sha256": "b1a5c124075ef6e457e44691e15b795866ff2bda946530e50c3dc7669f24c381",
+      "bytes": 503536
+    },
+    "village-poster-small.webp": {
+      "sha256": "b30c2dd8956ba0c0d06d2a59ae637298375baa2c48d0fda9e7e0833e47c652b0",
+      "bytes": 134288
+    },
+    "village-portrait-poster.webp": {
+      "sha256": "049a31348943941a92c80d2d4ef97c6418129ad66a4a3aa41debaf6bfa89292c",
+      "bytes": 167528
+    }
+  },
+  "qa": {
+    "zip_crc": "PASS",
+    "manifest_sha256_checks": 85,
+    "review_mobile_performance": [
+      76,
+      93,
+      93
+    ],
+    "target": 95,
+    "release_gate": 90,
+    "remaining": [
+      "Android device",
+      "screen reader",
+      "independent visual review"
+    ],
+    "next": "Run Browser QA on exact approval commit; merge only on pass; exact main QA and automatic verified publication."
+  }
+}
