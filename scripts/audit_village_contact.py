@@ -82,7 +82,7 @@ def main():
     m=json.loads(manifest.read_text())
     chars=m['characters'];assert len(chars)==11
     geometry=m['v13_depth_candidate']
-    layouts={'landscape':((1672,941),'village-poster.webp',geometry['landscape']),
+    layouts={'landscape':((1672,941),'village-poster-v16.webp',geometry['landscape']),
              'portrait':((900,1350),'village-portrait-poster.webp',geometry['portrait'])}
     report={'manifest_sha256':digest(manifest),'source':'exact assembled release',
             'interpretation':'Edge flags and bottom motion are diagnostics only; human visual review required.',
