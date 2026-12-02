@@ -38,6 +38,9 @@ def install_responsive(root,m):
                 if name=='village-character-dancer.webp':assert im.n_frames==6 and im.info['loop']==0
             (root/name).write_bytes(data);m['assets'][name]={'sha256':info['sha256'],'bytes':info['bytes']}
         m['responsive_revision']=v
+
+def prepare_portrait(root,m):
+    root=Path(root);v=m['responsive_revision']
     # Build portrait poster from the very same assets used by live DOM.
     base=Image.open(root/'village-portrait-background.webp').convert('RGBA')
     for k in v['order']:
