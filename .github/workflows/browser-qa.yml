@@ -173,6 +173,8 @@ jobs:
           p.write_text(html)
           print('Release HTML includes exact CSS; stale external stylesheet cannot break hero layout')
           PY
+      - name: Install exact unapproved v11 harp candidate for PR-only review
+        run: python3 scripts/install_v11_harp_review.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
