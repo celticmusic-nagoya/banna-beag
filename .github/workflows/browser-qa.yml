@@ -478,8 +478,15 @@ jobs:
                 await touch('touchStart',offCenter);
                 await card.waitFor({state:'visible'});
                 assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
-                await touch('touchMove',await center('dancer'));
-                await gesture.waitForFunction(()=>document.querySelector('#village-tooltip h2').textContent==='アイリッシュダンス');
+                const zoneDest={...(await center('dancer')),id:offCenter.id};
+                await touch('touchMove',zoneDest);
+                try{
+                  await gesture.waitForFunction(()=>document.querySelector('#village-tooltip h2').textContent==='アイリッシュダンス',{},{timeout:5000});
+                }catch(err){
+                  console.log('V19_SILHOUETTE_FAILURE',JSON.stringify(await gesture.evaluate(p=>({title:document.querySelector('#village-tooltip h2').textContent,hit:document.elementFromPoint(p.x,p.y)?.outerHTML.slice(0,500),scrollY,active:[...document.querySelectorAll('[data-village][aria-pressed="true"]')].map(e=>e.dataset.village)}),zoneDest)));
+                  await gesture.screenshot({path:'screenshots/v19-silhouette-failure.png'});
+                  throw err;
+                }
                 await touch('touchEnd',null);
                 assert.equal(await gesture.evaluate(()=>scrollY),zoneScroll,'Silhouette drag should not scroll');
                 console.log('V19_SILHOUETTE_PASS',JSON.stringify(offCenter));

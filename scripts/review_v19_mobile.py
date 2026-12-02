@@ -76,12 +76,15 @@ function maybeComplete(){
 }
 scene.addEventListener('pointerdown',e=>{
  if(!mobile.matches||e.pointerType!=='touch')return;
- if(!e.isPrimary){exploreTouch=null;swallowTouch=null;if(current)close(false);return;}
+ if(!e.isPrimary){const previous=exploreTouch;exploreTouch=null;swallowTouch=null;if(previous&&scene.hasPointerCapture(previous.id))scene.releasePointerCapture(previous.id);if(current)close(false);return;}
  endHint();
  const direct=targetAt(e.clientX,e.clientY);
  // No gesture ownership from blank scenery: leave native scrolling untouched.
  if(!direct)return;
  exploreTouch={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false,handled:true};
+ // Keep a single gesture routed to the scene when hydration or the card
+ // changes what lies beneath the finger. Hit-test screen coordinates afresh.
+ try{scene.setPointerCapture(e.pointerId)}catch{}
  exploreShow(direct)
 });
 scene.addEventListener('pointermove',e=>{
@@ -95,6 +98,7 @@ scene.addEventListener('pointermove',e=>{
 function finishExplore(e,cancelled=false){
  const t=exploreTouch;if(!t||t.id!==e.pointerId)return;
  exploreTouch=null;lastTouchAt=performance.now();
+ if(scene.hasPointerCapture(e.pointerId))scene.releasePointerCapture(e.pointerId);
  if(!cancelled&&!t.moved&&!t.handled){
   const b=targetAt(e.clientX,e.clientY);if(b){exploreShow(b);t.handled=true}
  }
