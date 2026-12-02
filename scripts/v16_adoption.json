@@ -1,0 +1,59 @@
+{
+  "version": "v16",
+  "status": "approved",
+  "approved": "2026-12-02",
+  "approval": "Director explicit approval (ok) for PR #29 adoption, main integration and public release",
+  "review_head": "f5a51de2b233ce6f1932ca21d9de5de9ff34a930",
+  "review_run_id": 46831108340,
+  "review_artifact_id": 15580057767,
+  "review_archive_sha256": "5ce80c1e7099bfb92428fff982bbc1b7f9372efc5b3415bc0a2f8f469e891816",
+  "base_main": "bc405950ee28d7bb120f4adaf22c70d8f9c9dcc5",
+  "source": {
+    "sha256": "c4462b1b8aa04edc9a35af36e69205f7dc005cade1615c12076d76fd8a35c9e8",
+    "bytes": 604554
+  },
+  "files": {
+    "village-background-v16.webp": {
+      "sha256": "7fae0f53942f370a986f0c3f7355e8e7664a1a89066c3e6d7acb385feeb924f7",
+      "bytes": 601548
+    },
+    "village-flock-look-v16.webp": {
+      "sha256": "44a2eaf07fa8481f25692c655e0f762cd4ad6632a148298d6729453f13157659",
+      "bytes": 1206
+    },
+    "village-flock-graze-v16.webp": {
+      "sha256": "e46312d5e9b879a4e2fd845a60b7fcb6cd781db4e2dddce4c170993faa33045f",
+      "bytes": 1754
+    },
+    "village-flock-stand-v16.webp": {
+      "sha256": "780e156f778189b2ee5f10783ae433c9a88f8861ce1eb23830840e82b80ac1ed",
+      "bytes": 1746
+    },
+    "village-poster-v16.webp": {
+      "sha256": "8dae04846cc9f8690450ec06174687534e06c20a6f3204fbf6974b95ca4fed00",
+      "bytes": 503570
+    },
+    "village-poster-small-v16.webp": {
+      "sha256": "4474ccf46a0d89e7a0ea67b6249acd57ce8b95a92fc9fb9879832b91fe017058",
+      "bytes": 134408
+    }
+  },
+  "qa": {
+    "zip_crc": "PASS",
+    "manifest_sha256_checks": 91,
+    "character_assets_unchanged": 22,
+    "review_mobile_performance": [
+      91,
+      93,
+      93
+    ],
+    "target": 95,
+    "release_gate": 90,
+    "route_midpoint_review": "6/6 PASS",
+    "remaining": [
+      "Android device",
+      "screen reader",
+      "full independent video playback"
+    ]
+  }
+}
