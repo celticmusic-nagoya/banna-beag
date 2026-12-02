@@ -362,7 +362,7 @@ jobs:
                 assert.equal(await movingPage.locator('#village-tooltip').isVisible(),false);
                 const route=await moving.evaluate(e=>[0,1,2,3,4].map(i=>[e.style.getPropertyValue('--fx'+i),e.style.getPropertyValue('--fy'+i)]));
                 assert(new Set(route.map(p=>p[0])).size>=3&&new Set(route.map(p=>p[1])).size>=3);
-                assert(await moving.locator('img').evaluate(e=>Number(getComputedStyle(e).opacity)<.85));
+                await movingPage.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.village-fairy img')).opacity)<.85);
                 await movingPage.close();
                 const touchFairy=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
                 await touchFairy.clock.install();await touchFairy.goto('http://localhost:8765/');
