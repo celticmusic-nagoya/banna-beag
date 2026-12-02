@@ -1,5 +1,9 @@
 name: Publish verified release
 on:
+  workflow_run:
+    workflows: ["Browser QA"]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
     inputs:
       qa_run_id:
@@ -20,7 +24,19 @@ concurrency:
   cancel-in-progress: false
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main' && inputs.confirm == 'PUBLISH'
+    # Only a successful push QA from the same repository can auto-publish.
+    # Manual dispatch remains available for recovery using the exact main QA.
+    if: >-
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository) ||
+      (github.event_name == 'workflow_dispatch' &&
+       github.ref == 'refs/heads/main' && inputs.confirm == 'PUBLISH')
+    env:
+      QA_RUN_ID: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.id || inputs.qa_run_id }}
+      QA_SHA: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -29,28 +45,47 @@ jobs:
       - name: Validate QA provenance
         env:
           GH_TOKEN: ${{ github.token }}
-          RUN_ID: ${{ inputs.qa_run_id }}
         run: |
-          [[ "$RUN_ID" =~ ^[0-9]+$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e --arg sha "$GITHUB_SHA" '.head_sha == $sha and .head_branch == "main" and .name == "Browser QA" and .conclusion == "success"'
+          set -euo pipefail
+          [[ "$QA_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$QA_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$QA_SHA" = "$GITHUB_SHA"
+          test "$QA_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QA_RUN_ID" |
+            jq -e --arg sha "$QA_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_branch == "main" and
+              .head_repository.full_name == $repo and
+              .name == "Browser QA" and .workflow_id == 428541566 and
+              (.event == "push" or .event == "workflow_dispatch") and
+              .status == "completed" and .conclusion == "success"'
+          echo "Verified QA $QA_RUN_ID for exact current main $QA_SHA"
       - uses: actions/download-artifact@v4
         with:
           name: release-candidate
-          run-id: ${{ inputs.qa_run_id }}
+          run-id: ${{ env.QA_RUN_ID }}
           github-token: ${{ github.token }}
           path: release
       - uses: actions/download-artifact@v4
         with:
           name: lighthouse-report
-          run-id: ${{ inputs.qa_run_id }}
+          run-id: ${{ env.QA_RUN_ID }}
           github-token: ${{ github.token }}
           path: lighthouse
       - name: Enforce quality thresholds
         run: |
           python3 - <<'PY'
-          import json
+          import hashlib, json
           from pathlib import Path
+          evidence=json.loads(Path('lighthouse/samples.json').read_text())
+          assert evidence['release_manifest_sha256']==hashlib.sha256(Path('release/SHA256SUMS.txt').read_bytes()).hexdigest()
+          samples=evidence['samples']
+          assert len(samples)==3 and {x['sample'] for x in samples}=={1,2,3}
+          median=sorted(samples,key=lambda x:(x['scores']['performance'],x['sample']))[1]
+          assert median['sample']==evidence['representative_sample']
+          assert median['scores']['performance']>=90
+          assert all(s['scores'][k]>=95 for s in samples for k in ('accessibility','best-practices','seo'))
           categories=json.loads(Path('lighthouse/mobile.json').read_text())['categories']
+          assert all(categories[k]['score']*100==v for k,v in median['scores'].items())
           for key, minimum in {'performance':90,'accessibility':95,'best-practices':95,'seo':95}.items():
               score=categories[key]['score']*100
               print(key, score, minimum)
@@ -85,6 +120,12 @@ jobs:
           done
           echo "::error::Pages artifact did not become visible"
           exit 1
+      - name: Reject stale release immediately before deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$QA_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
       - uses: actions/deploy-pages@v4
         id: deploy
 
@@ -99,7 +140,7 @@ jobs:
             mkdir -p "public-check/$(dirname "$file")"
             matched=0
             for attempt in $(seq 1 12); do
-              if curl --fail --silent --show-error --location --max-time 20 "${SITE%/}/$file?release=$GITHUB_SHA" -o "public-check/$file" && cmp -s "release/$file" "public-check/$file"; then
+              if curl --fail --silent --show-error --location --max-time 20 "${SITE%/}/$file?release=$QA_SHA" -o "public-check/$file" && cmp -s "release/$file" "public-check/$file"; then
                 echo "PUBLIC BYTE MATCH: $file"; matched=1; break
               fi
               sleep 5
