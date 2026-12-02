@@ -1,4 +1,4 @@
-"""Review only: motion-compensated dancer inbetweens and stout source diagnosis."""
+"""Review only: motion-compensated dancer inbetweens; all other approved art unchanged."""
 import base64, hashlib, io, json, os, re
 from pathlib import Path
 import cv2
@@ -77,28 +77,6 @@ def main():
     assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request', 'v18 not approved; candidate cannot publish'
     old={p.name:record(p) for p in A.glob('*.webp')}
     mp=Path('layered-release-manifest.json');m=json.loads(mp.read_text())
-    # Include exact original still and every stout motion frame, then inspect
-    # underlying compositing layers at the actual stout registration.
-    stout=m['characters']['stout'];source=A/Path(stout['motion']).name
-    still=A/Path(stout['still']).name
-    sf,sm=frames(source);ss,_=frames(still)
-    stout_sheet=sheet([('still',Image.fromarray(ss[0]))]+[(str(i+1)+' / '+str(sm[i])+'ms',Image.fromarray(a)) for i,a in enumerate(sf)],OUT/'stout-original-frames.png',cols=4)
-    log_preview('V18_STOUT_FRAMES_JPEG',stout_sheet)
-    geometry=m['v13_depth_candidate']
-    for layout,sz,prefix,bg,poster in [
-        ('landscape',(1672,941),'village-furniture-','village-background-v16','village-poster-v16'),
-        ('portrait',(900,1350),'village-portrait-','village-portrait-background','village-portrait-poster')]:
-        x,y,w,h=geometry[layout]['stout']
-        box=(max(0,x-50),max(0,y-50),min(sz[0],x+w+50),min(sz[1],y+h+50))
-        items=[]
-        for name in [bg,prefix+'rear-v15',prefix+'mid',prefix+'front',prefix+'props',poster]:
-            with Image.open(A/(name+'.webp')) as im:
-                crop=im.convert('RGBA').resize(sz,Image.Resampling.LANCZOS).crop(box)
-            items.append((name.replace(prefix,'').replace('village-',''),crop))
-        s=sheet(items,OUT/(layout+'-stout-layers.png'),cell=(200,230),cols=3)
-        log_preview('V18_STOUT_'+layout.upper()+'_JPEG',s)
-    (OUT/'stout-source-report.json').write_text(json.dumps({'source':old[source.name],'still':old[still.name],'frames':len(sf),'timing_ms':sm,'geometry':{k:geometry[k]['stout'] for k in ('landscape','portrait')}},indent=2)+'\n')
-    print('V18_STOUT_DIAGNOSTIC_READY',source.name,len(sf),sm)
     dancer=A/Path(m['characters']['dancer']['motion']).name
     original,ms=frames(dancer);assert len(original)==6 and min(ms)>=60
     result=[];durations=[]
@@ -142,6 +120,26 @@ def main():
         assert al.min()==0 and al.max()==255 and bbox and bbox[0]>0 and bbox[1]>0 and bbox[2]<al.shape[1] and bbox[3]<al.shape[0],i
         assert .65<=np.count_nonzero(al>32)/np.count_nonzero(original[i//3][:,:,3]>32)<=1.35,i
     assert dest.stat().st_size<=900000
+    # Match playback on one clock: old six-pose hold versus new 18-cel cycle.
+    comparison=[]
+    for i,fr in enumerate(actual):
+        left=Image.fromarray(original[i//3]);right=Image.fromarray(fr)
+        canvas=Image.new('RGB',(left.width*2+40,left.height+42),'#345340')
+        draw=ImageDraw.Draw(canvas)
+        draw.text((10,8),'v17 / 6 frames',fill='white')
+        draw.text((left.width+30,8),'v18 / 18 frames',fill='white')
+        canvas.paste(left,(10,32),left)
+        canvas.paste(right,(left.width+30,32),right)
+        comparison.append(canvas)
+    comparison[0].save(OUT/'dancer-before-after.gif',save_all=True,append_images=comparison[1:],duration=timing,loop=0,disposal=2)
+    # Record discontinuity at every edge, including the loop wrap.
+    # This is a diagnostic, not an anatomical or aesthetic pass criterion.
+    def delta(seq):
+        p=[premul(a) for a in seq]
+        return [round(float(np.abs(a-p[(i+1)%len(p)]).mean()),6) for i,a in enumerate(p)]
+    motion={'original_adjacent_rgba_delta':delta(original),'candidate_adjacent_rgba_delta':delta(actual),'loop_ms':sum(timing)}
+    (OUT/'dancer-motion-diagnostics.json').write_text(json.dumps(motion,indent=2)+'\n')
+    print('V18_DANCER_MOTION_DIAGNOSTICS',json.dumps(motion))
     assert all(record(A/name)==r for name,r in old.items()),'Original asset bytes changed'
     html=Path('index.html');h=html.read_text()
     oldref='assets/'+dancer.name
@@ -153,7 +151,7 @@ def main():
     html.write_text(h)
     m['characters']['dancer']['motion']=m['characters']['dancer']['motion'].replace(dancer.name,dest.name)
     m['assets'][dest.name]=record(dest)
-    m['v18_review']={'status':'review','dancer':{'source':old[dancer.name],'candidate':record(dest),'source_frames':6,'output_frames':18,'timing_ms':timing,'method':'bidirectional optical flow, original key pose geometry and exact alpha retained','encoding_attempts':attempts,'rgb_error':errors},'stout':{'source':old[source.name],'still':old[still.name],'status':'diagnosis only, visual review required'}}
+    m['v18_review']={'status':'review','dancer':{'source':old[dancer.name],'candidate':record(dest),'source_frames':6,'output_frames':18,'timing_ms':timing,'method':'bidirectional optical flow, original key pose geometry and exact alpha retained','encoding_attempts':attempts,'rgb_error':errors}}
     mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     (OUT/'report.json').write_text(json.dumps(m['v18_review'],indent=2)+'\n')
     print('V18_DANCER_CANDIDATE',json.dumps(m['v18_review']['dancer']))

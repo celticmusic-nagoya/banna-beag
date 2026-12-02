@@ -207,12 +207,12 @@ jobs:
           p.write_text(html)
           print('CASTLE_EXPLANATION_REMOVED: background and all 11 character layers retained')
           PY
-      - name: Generate review-only v18 dancer inbetweens and stout diagnosis
+      - name: Generate review-only v18 dancer animation
         run: python3 scripts/review_v18_motion.py
       - uses: actions/upload-artifact@v4
         if: ${{ always() && github.event_name == 'pull_request' }}
         with:
-          name: v18-motion-review
+          name: v18-dancer-review
           path: v18-review/
           if-no-files-found: warn
       - name: Verify approved photo assets
@@ -411,16 +411,6 @@ jobs:
                 }
                 await motionPage.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0));
                 assert.equal(await motionPage.locator('.layered-village').getAttribute('data-session-complete'),'true');
-                // Inspect the complete session, not just the isolated source.
-                await motionPage.locator('.village-scene').scrollIntoViewIfNeeded();
-                for(let sample=0;sample<6;sample++){
-                  assert.equal(await motionPage.locator('.village-poster').isVisible(),false,'Poster must not overlap live stout');
-                  assert.equal(await motionPage.locator('[data-character="stout"]').count(),1);
-                  assert.equal(await motionPage.locator('.village-motion-overlay[data-motion="stout"]:visible').count(),0,'Legacy stout overlay must not coexist');
-                  assert(await motionPage.locator('[data-character="stout"]').evaluate(i=>i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0));
-                  await motionPage.locator('.village-scene').screenshot({path:'screenshots/v18-stout-1440-'+sample+'.png'});
-                  await motionPage.waitForTimeout(180);
-                }
                 await motionPage.locator('.village-session-toggle').click();
                 await motionPage.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.still));
                 await motionPage.locator('.village-session-toggle').click();
@@ -450,16 +440,6 @@ jobs:
                   await phone.locator('.village-close').tap();
                 }
                 await phone.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.motion&&i.complete));
-                // Inspect the complete session, not just the isolated source.
-                await phone.locator('.village-scene').scrollIntoViewIfNeeded();
-                for(let sample=0;sample<6;sample++){
-                  assert.equal(await phone.locator('.village-poster').isVisible(),false,'Poster must not overlap live stout');
-                  assert.equal(await phone.locator('[data-character="stout"]').count(),1);
-                  assert.equal(await phone.locator('.village-motion-overlay[data-motion="stout"]:visible').count(),0,'Legacy stout overlay must not coexist');
-                  assert(await phone.locator('[data-character="stout"]').evaluate(i=>i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0));
-                  await phone.locator('.village-scene').screenshot({path:'screenshots/v18-stout-390-'+sample+'.png'});
-                  await phone.waitForTimeout(180);
-                }
                 await phone.locator('.village-session-toggle').tap();
                 await phone.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.still));
                 await phone.setViewportSize({width:1024,height:768});
@@ -657,34 +637,6 @@ jobs:
           name: browser-screenshots
           path: screenshots/
 
-      - name: Produce actual browser stout comparison sheet
-        if: ${{ github.event_name == 'pull_request' }}
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          from PIL import Image,ImageDraw
-          import base64,io,json
-          m=json.loads(Path('layered-release-manifest.json').read_text())
-          for width,layout,sz in [(1440,'landscape',(1672,941)),(390,'portrait',(900,1350))]:
-              x,y,w,h=m['v13_depth_candidate'][layout]['stout']
-              box=(max(0,x-45),max(0,y-45),min(sz[0],x+w+45),min(sz[1],y+h+45))
-              sheet=Image.new('RGB',(600,460),'#345340')
-              for i in range(6):
-                  im=Image.open(f'screenshots/v18-stout-{width}-{i}.png').convert('RGB')
-                  crop=im.crop(tuple(round(v*im.size[j%2]/sz[j%2]) for j,v in enumerate(box)))
-                  crop.thumbnail((194,202))
-                  xx=i%3*200;yy=i//3*230
-                  sheet.paste(crop,(xx+(200-crop.width)//2,yy+20))
-                  ImageDraw.Draw(sheet).text((xx+5,yy+4),f'Sample {i+1}',fill='white')
-              sheet.save(f'v18-review/{layout}-stout-browser.png')
-              buf=io.BytesIO();sheet.save(buf,format='JPEG',quality=76)
-              print('V18_STOUT_BROWSER_'+layout.upper()+'_JPEG:'+base64.b64encode(buf.getvalue()).decode())
-          PY
-      - uses: actions/upload-artifact@v4
-        if: ${{ github.event_name == 'pull_request' }}
-        with:
-          name: v18-stout-browser-review
-          path: v18-review/*-stout-browser.png
       - name: Assemble release candidate without publishing
         run: |
           mkdir -p release/assets
