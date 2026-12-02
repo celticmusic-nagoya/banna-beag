@@ -110,10 +110,25 @@ def main():
         durations.extend(segment)
     dest=A/'village-character-dancer-v18.webp'
     imgs=[Image.fromarray(a) for a in result]
-    imgs[0].save(dest,save_all=True,append_images=imgs[1:],duration=durations,loop=0,lossless=True,method=4)
+    # Preserve exact alpha and original key-pose geometry, but encode RGB
+    # with the same quality range used by the approved watercolor assets.
+    attempts=[]
+    for quality in (92,90,88,86,84,82):
+        imgs[0].save(dest,save_all=True,append_images=imgs[1:],duration=durations,loop=0,quality=quality,alpha_quality=100,method=6)
+        attempts.append({'quality':quality,'bytes':dest.stat().st_size})
+        if dest.stat().st_size<=900000:break
+    print('V18_WEBP_ENCODING',json.dumps(attempts))
     actual,timing=frames(dest)
     assert len(actual)==18 and timing==durations and sum(timing)==sum(ms)
+    assert all(np.array_equal(a[:,:,3],b[:,:,3]) for a,b in zip(actual,result)), 'WebP alpha changed'
     assert all(np.array_equal(actual[i*3][:,:,3],original[i][:,:,3]) for i in range(6))
+    errors=[]
+    for a,b in zip(actual,result):
+        visible=b[:,:,3]>96
+        error=np.abs(a[:,:,:3][visible].astype(np.int16)-b[:,:,:3][visible].astype(np.int16))
+        errors.append({'mean':round(float(error.mean()),3),'p95':float(np.percentile(error,95))})
+    print('V18_RGB_ENCODING_ERROR',json.dumps(errors))
+    assert max(e['mean'] for e in errors)<=5 and max(e['p95'] for e in errors)<=18, errors
     dancer_sheet=sheet([(str(i+1)+' / '+str(timing[i])+'ms',Image.fromarray(a)) for i,a in enumerate(actual)],OUT/'dancer-18-frames.png')
     log_preview('V18_DANCER_FRAMES_JPEG',dancer_sheet)
     stats=[]
@@ -138,7 +153,7 @@ def main():
     html.write_text(h)
     m['characters']['dancer']['motion']=m['characters']['dancer']['motion'].replace(dancer.name,dest.name)
     m['assets'][dest.name]=record(dest)
-    m['v18_review']={'status':'review','dancer':{'source':old[dancer.name],'candidate':record(dest),'source_frames':6,'output_frames':18,'timing_ms':timing,'method':'bidirectional optical flow, original key poses retained'},'stout':{'source':old[source.name],'still':old[still.name],'status':'diagnosis only, visual review required'}}
+    m['v18_review']={'status':'review','dancer':{'source':old[dancer.name],'candidate':record(dest),'source_frames':6,'output_frames':18,'timing_ms':timing,'method':'bidirectional optical flow, original key pose geometry and exact alpha retained','encoding_attempts':attempts,'rgb_error':errors},'stout':{'source':old[source.name],'still':old[still.name],'status':'diagnosis only, visual review required'}}
     mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     (OUT/'report.json').write_text(json.dumps(m['v18_review'],indent=2)+'\n')
     print('V18_DANCER_CANDIDATE',json.dumps(m['v18_review']['dancer']))
