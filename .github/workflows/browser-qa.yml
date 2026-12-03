@@ -223,7 +223,7 @@ jobs:
         run: python3 scripts/review_v21_editorial.py
       - name: Prepare exact director-approved v22 release
         run: python3 scripts/review_v22_events_social.py
-      - name: Prepare v23 participant and organizer guide
+      - name: Prepare v23 open community participation guide
         run: python3 scripts/review_v23_join_contact.py
       - name: Verify approved photo assets
         run: |
@@ -659,17 +659,14 @@ jobs:
                 await phone.close();
               }
               assert.equal(await page.locator('#join .join-intro p').count(),2);
-              assert.equal(await page.locator('#join .join-steps li').count(),3);
-              assert.equal(await page.locator('#contact').count(),1);
-              assert.equal(await page.locator('#contact .request-details li').count(),4);
-              const contact=page.locator('#contact .organizer-contact');
-              assert.equal(await contact.getAttribute('href'),'https://www.instagram.com/nagoya_irish/');
-              assert.equal(await contact.getAttribute('target'),'_blank');
-              assert.match(await contact.getAttribute('rel'),/noopener/);
-              assert.equal(await page.locator('footer .organizer-footer').getAttribute('href'),'#contact');
-              assert(await contact.evaluate(e=>{const r=e.getBoundingClientRect();return r.height>=44&&r.width>=44&&r.left>=0&&r.right<=innerWidth+1}));
-              assert(await page.locator('#join .join-guide,#join .join-steps li,#contact,#contact .request-details li').evaluateAll(ns=>ns.every(n=>n.scrollWidth<=n.clientWidth+2)),'v23 text overflow');
-              assert(await page.locator('#join .join-steps li').evaluateAll(ns=>{const r=ns.map(n=>n.getBoundingClientRect());return innerWidth<=600?r[0].top<r[1].top&&r[1].top<r[2].top:r.every(x=>Math.abs(x.top-r[0].top)<2)}),'v23 guide responsive order');
+              assert.match(await page.locator('#join .join-intro').innerText(),/このサイトや公式SNS/);
+              assert.match(await page.locator('#join .join-intro').innerText(),/聴くだけの参加も歓迎/);
+              assert.match(await page.locator('#join .line-optional').innerText(),/必須ではありません/);
+              assert.equal(await page.locator('#contact,.organizer-guide,.request-details,.organizer-footer').count(),0);
+              assert.equal(await page.locator('#join .social-contact-note').count(),1);
+              assert(await page.locator('#join').evaluate(e=>{const a=e.querySelector('.social-links'),b=e.querySelector('.community-invite');return !!(a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING)&&a.getBoundingClientRect().bottom<=b.getBoundingClientRect().top+1}),'Public social links precede optional LINE');
+              assert.equal(await page.locator('#join .social-links a[aria-label="Banna Beag Instagram"]').getAttribute('href'),'https://www.instagram.com/nagoya_irish/');
+              assert(await page.locator('#join .community-invite,#join .line-optional,#join .social-contact-note').evaluateAll(ns=>ns.every(n=>n.scrollWidth<=n.clientWidth+2)),'v23 text overflow');
               assert(await page.locator('.community-name-ja .phrase').evaluateAll(nodes=>nodes.length===3&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap')),'Community title word break');
               assert(await page.locator('#join .social-links a').evaluateAll(nodes=>{const r=nodes.map(n=>n.getBoundingClientRect());return r.length===3&&r.every(x=>x.height>=44&&x.width>=44&&Math.abs(x.top-r[0].top)<2)}),'SNS links must stay in one accessible row');
               assert(await page.locator('#join .join-intro p').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2)));
@@ -795,8 +792,8 @@ jobs:
               if([320,390,1024,1440].includes(width)){
                 await page.locator('#join').scrollIntoViewIfNeeded();
                 await page.locator('#join').screenshot({path:'screenshots/v23-join-'+width+'.png'});
-                await page.locator('#contact').scrollIntoViewIfNeeded();
-                await page.locator('#contact').screenshot({path:'screenshots/v23-contact-'+width+'.png'});
+                await page.locator('#join .community-invite').scrollIntoViewIfNeeded();
+                await page.locator('#join .community-invite').screenshot({path:'screenshots/v23-line-'+width+'.png'});
               }
               await line.scrollIntoViewIfNeeded();
               assert(await line.isVisible());
@@ -937,6 +934,7 @@ jobs:
           v=m['v23_review']
           assert v['status']=='review' and v['unchanged_webp_count']==86
           assert v['village_html_unchanged'] and v['event_html_unchanged'] and v['social_image_unchanged']
+          assert v['line_optional'] and v['public_information_first'] and v['organizer_card_removed']
           assert len((r/'SHA256SUMS.txt').read_text().splitlines())==93
           assert hashlib.sha256((r/'assets/og-banna-beag-v22.jpg').read_bytes()).hexdigest()==m['v22_review']['social_image']['sha256']
           print('V23_REVIEW_ONLY: no publish without explicit adoption')

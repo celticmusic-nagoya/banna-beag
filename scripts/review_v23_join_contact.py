@@ -1,4 +1,4 @@
-"""v23: separate participant and event-organizer paths; exact v22 baseline."""
+"""v23: optional LINE, public participation information, discreet contact; exact v22 baseline."""
 import hashlib,json,os,re
 from pathlib import Path
 
@@ -6,33 +6,25 @@ BASE='b7a487dca776e02440aba0874cd281f25c903a33'
 BASE_DIGEST='0a42b839af5fe1327e9e5ae0039bd4a16c853ecc97e602948122ee997c760b44'
 IG='https://www.instagram.com/nagoya_irish/'
 STYLE='''
-/* v23: approachable, editorial participation and organizer guide. */
-#join .join-guide{max-width:760px;margin:1.8rem auto 0;text-align:left}
-#join .join-guide h3,#join .organizer-guide h3{font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP",serif;font-size:clamp(1.3rem,2.3vw,1.85rem);font-weight:400;letter-spacing:.02em;line-height:1.5;margin:.25rem 0 .65rem;line-break:strict}
-#join .join-steps{list-style:none;padding:0;margin:.9rem 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;counter-reset:join}
-#join .join-steps li{counter-increment:join;position:relative;padding:.9rem 0 0;border-top:1px solid #89997c;min-width:0;line-height:1.65}
-#join .join-steps li::before{content:"0" counter(join);font:italic 1rem Georgia,serif;color:#52684c;display:block;margin-bottom:.3rem}
-#join .join-steps strong{display:block;line-height:1.5;font-size:1rem;margin-bottom:.35rem}
-#join .join-steps p{font-size:.9rem;margin:0;line-break:strict;overflow-wrap:break-word}
-#join .organizer-guide{max-width:760px;margin:2.1rem auto 0;padding:clamp(1.2rem,3vw,2rem);text-align:left;background:#faf2e5;border:1px solid #aa8b60;border-radius:12px}
-#join .organizer-guide .eyebrow{color:#52684c;margin:0}
-#join .organizer-guide p:not(.eyebrow){line-height:1.75;margin:.65rem 0;line-break:strict;overflow-wrap:break-word}
-#join .organizer-guide .request-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.35rem 1.2rem;margin:.8rem 0 1.2rem;padding-left:1.25rem;font-size:.9rem;line-height:1.6}
-#join .organizer-contact{display:inline-flex;align-items:center;gap:.7rem;min-height:44px;max-width:100%;padding:.65rem 1rem;border:1px solid #344e39;border-radius:6px;font-weight:700;text-decoration:none;line-height:1.5;overflow-wrap:break-word}
-#join .organizer-contact:hover{background:#344e39;color:#faf2e5}
-#join .organizer-contact:focus-visible{outline:3px solid #936629;outline-offset:4px}
-#join .organizer-note{font-size:.8rem;color:#52684c}
-#join .organizer-guide:target{scroll-margin-top:1rem}
-footer .organizer-footer{display:inline-flex;min-height:44px;align-items:center}
-@media(max-width:600px){
- #join .join-steps{grid-template-columns:1fr;gap:.75rem}
- #join .join-steps li{padding:.7rem 0 .15rem 2.35rem}
- #join .join-steps li::before{position:absolute;left:0;top:.75rem}
- #join .organizer-guide .request-details{grid-template-columns:1fr}
+/* v23: an open community; public information first, optional LINE exchange second. */
+.festival-edition #join .join-intro{max-width:680px;line-height:1.8;line-break:strict;text-wrap:pretty}
+.festival-edition #join .join-intro p+p{margin-top:.55rem}
+.festival-edition #join .social-links{margin-top:1.15rem}
+#join .social-contact-note{font-size:.84rem;color:#465a48;line-height:1.75;margin:.8rem auto 0;max-width:460px;line-break:strict;text-wrap:pretty}
+.festival-edition #join .community-invite{
+ max-width:620px;margin:2rem auto 0;padding:clamp(1.1rem,3vw,1.8rem);
+ background:#faf2e5;color:#344e39;border:1px solid #a4b18c;outline:none;box-shadow:none;border-radius:10px;text-align:left;
+}
+.festival-edition #join .community-invite .eyebrow{color:#52684c;margin:0 0 .4rem}
+.festival-edition #join .community-invite h3{margin:.25rem 0 .65rem;line-height:1.6}
+.festival-edition #join .community-invite p:not(.eyebrow){margin:.45rem 0;line-height:1.75;line-break:strict}
+.festival-edition #join .community-cta{display:inline-flex;align-items:center;min-height:44px;margin-top:.65rem;padding:.65rem .9rem;background:transparent;color:#344e39;border:1px solid #71866a;border-radius:6px;font-size:.92rem;line-height:1.5}
+.festival-edition #join .community-cta:hover{background:#e3eccf}
+.festival-edition #join .community-cta:focus-visible{outline:3px solid #936629;outline-offset:4px}
+@media(max-width:360px){
+ .festival-edition #join .community-cta{font-size:.85rem;padding:.65rem .6rem}
 }
 '''
-GUIDE='''<section class="join-guide" aria-labelledby="join-guide-heading"><h3 id="join-guide-heading">セッションに参加するには</h3><ol class="join-steps"><li><strong>日程を確認</strong><p>LINEオープンチャットで、次回のセッションをご確認ください。</p></li><li><strong>演奏する・聴く</strong><p>楽器を持って演奏に加わる方も、聴いてみたい方も歓迎です。</p></li><li><strong>初めての方も</strong><p>参加方法や気になることは、オープンチャットでご確認ください。</p></li></ol></section>'''
-ORGANIZER='''<section class="organizer-guide" id="contact" aria-labelledby="organizer-heading"><p class="eyebrow" lang="en">PERFORMANCE INQUIRIES</p><h3 id="organizer-heading">イベント出演のご相談</h3><p>地域のイベントやマルシェなどでのアイリッシュ音楽の生演奏について、ご相談いただけます。</p><p>ご相談の際は、以下の情報をお知らせいただくとスムーズです。</p><ul class="request-details"><li>開催日・時間</li><li>会場・所在地</li><li>イベントの内容・演奏のご希望</li><li>ご予算・音響設備など</li></ul><a class="organizer-contact" href="'''+IG+'''" target="_blank" rel="noopener noreferrer">公式Instagramへ <span aria-hidden="true">↗</span></a><p class="organizer-note">出演のご相談は公式Instagramから。日程や演奏内容、出演条件は個別にご相談ください。</p></section>'''
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 
 def main():
@@ -50,17 +42,26 @@ def main():
         nonlocal h
         assert h.count(old)==1,old
         h=h.replace(old,new,1)
-    # Keep approved existing LINE URL and CTA, social links and event sections.
-    one('<div class="community-invite">',GUIDE+'<div class="community-invite">')
-    one('<div class="social-links">',ORGANIZER+'<div class="social-links">')
-    one('<p>Irish Music &amp; Community · Nagoya, Japan</p>','<p>Irish Music &amp; Community · Nagoya, Japan</p><p><a class="organizer-footer" href="#contact">イベント出演のご相談</a></p>')
+    # Update the existing join section only. Preserve all verified URLs.
+    join=re.search(r'<section id="join".*?</section>',h,re.S)[0]
+    new=join
+    new,n=re.subn(r'<div class="join-intro">.*?</div>','<div class="join-intro"><p>セッションの日程や活動の情報は、このサイトや公式SNSでご確認いただけます。</p><p>楽器を持っての参加も、聴くだけの参加も歓迎です。</p></div>',new,count=1,flags=re.S);assert n==1
+    invite=re.search(r'<div class="community-invite">.*?</div>',new,re.S)[0]
+    socials=re.search(r'<div class="social-links">.*?</div>',new,re.S)[0]
+    updated=invite.replace('<p>初めての方も、お気軽にどうぞ。</p>','<p>セッションの情報やメンバー同士の交流にご利用いただけます。</p><p class="line-optional">参加にあたって、オープンチャットへの加入は必須ではありません。</p>')
+    assert updated!=invite
+    updated=updated.replace('LINEオープンチャットに参加 ↗','LINEオープンチャットを見る ↗')
+    assert updated!=invite and 'LINEオープンチャットを見る' in updated
+    assert new.count(invite+socials)==1
+    new=new.replace(invite+socials,socials+'<p class="social-contact-note">活動や出演に関するお問い合わせは、公式SNSへ。</p>'+updated,1)
+    one(join,new)
     assert re.search(r'<section class="village-intro".*?</section>',h,re.S)[0]==scene
     assert re.search(r'<section id="events".*?</section><section id="gallery"',h,re.S)[0]==events
     css+=STYLE
     h,n=re.subn(r'(<style data-release-css>).*?(</style>)',lambda a:a[1]+css+a[2],h,count=1,flags=re.S);assert n==1
     hpath.write_text(h);cpath.write_text(css)
     assert all(digest(Path(p))==sha for p,sha in before.items() if p not in ('index.html','style.css'))
-    m['v23_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'unchanged_webp_count':86,'social_image_unchanged':True,'village_html_unchanged':True,'event_html_unchanged':True,'contact_profile':IG,'scope':'participant guide and organizer contact navigation; no new contact endpoint, performance or membership conditions'}
+    m['v23_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'unchanged_webp_count':86,'social_image_unchanged':True,'village_html_unchanged':True,'event_html_unchanged':True,'contact_profile':IG,'line_optional':True,'public_information_first':True,'organizer_card_removed':True,'scope':'website and official SNS first; LINE optional; one discreet inquiry note, no new contact endpoint or conditions'}
     mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V23_REVIEW',json.dumps(m['v23_review']))
 if __name__=='__main__':main()
