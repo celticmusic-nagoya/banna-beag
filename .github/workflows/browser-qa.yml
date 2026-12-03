@@ -215,6 +215,8 @@ jobs:
           name: v18-dancer-review
           path: v18-review/
           if-no-files-found: warn
+      - name: Prepare v19 mobile interaction candidate
+        run: python3 scripts/review_v19_mobile.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -247,7 +249,7 @@ jobs:
               assert(await page.locator('img[loading="lazy"]').evaluateAll(ns=>ns.every(n=>n.fetchPriority==='low')));
               assert(await page.locator('.village-scene').evaluate(e=>{const r=e.getBoundingClientRect(),i=e.querySelector('img').getBoundingClientRect(),v=e.closest('.village-view');return r.left>=0&&r.right<=innerWidth+1&&Math.abs(r.width/r.height-(innerWidth<=760?900/1350:1672/941))<.015&&Math.abs(i.width-r.width)<1&&Math.abs(i.height-r.height)<1&&v.scrollWidth<=v.clientWidth+1}),'Hero artwork must be fully visible at all widths');
               assert(await page.locator('.village-spot').first().evaluate(e=>getComputedStyle(e).position==='absolute'),'Hotspot CSS not applied');
-              assert(await page.locator('.village-spot span').first().evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=8&&r.width<=11&&r.height>=8&&r.height<=11&&Number(getComputedStyle(e).opacity)<=.7&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'}),'Hotspot marker invisible');
+              assert(await page.locator('.village-spot span').first().evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=8&&r.width<=11&&r.height>=8&&r.height<=11&&(innerWidth<=760?Number(getComputedStyle(e).opacity)===0:Number(getComputedStyle(e).opacity)<=.7)&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'}),'Hotspot marker invisible');
               assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal page overflow at initial load');
               assert(await page.locator('#about .phrase').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap'&&n.getBoundingClientRect().width<=n.parentElement.clientWidth)),'Japanese phrase wrapping regression');
               assert.equal(await page.locator('#about').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
@@ -275,6 +277,7 @@ jobs:
               assert(!((await page.content()).includes('古城のある風景')));
               assert(!((await page.content()).includes('Castle ruins')));
               assert.equal(await page.locator('[data-character]').count(),11);
+              assert.deepEqual(await page.locator('[data-explore-zone]').evaluateAll(ns=>[...new Set(ns.map(n=>n.dataset.exploreZone))]),await page.locator('[data-character]').evaluateAll(ns=>ns.map(n=>n.dataset.character)),'Silhouette stacking order must match actual character DOM order');
               const wildlife=page.locator('.village-wildlife');
               assert.equal(await wildlife.count(),1);
               assert.equal(await wildlife.getAttribute('aria-hidden'),'true');
@@ -423,11 +426,160 @@ jobs:
                 await motionPage.close();
               }
               if(width===390){
+                const artPoint=async (p,key)=>p.evaluate(key=>{
+                  const scene=document.querySelector('.village-scene'),s=scene.getBoundingClientRect();
+                  const marker=document.querySelector('[data-village="'+key+'"]').getBoundingClientRect();
+                  const cx=marker.left+marker.width/2,cy=marker.top+marker.height/2;
+                  const zone=document.querySelector('[data-explore-zone="'+key+'"]'),z=zone.getBoundingClientRect();
+                  if(!CSS.supports('clip-path','polygon(evenodd,0% 0%,100% 0%,0% 100%)'))throw Error('Even-odd clip path unsupported');
+                  let best=null,distance=Infinity;
+                  for(let y=Math.max(1,z.top+1);y<Math.min(innerHeight-1,z.bottom);y+=3)for(let x=Math.max(1,z.left+1);x<Math.min(innerWidth-1,z.right);x+=3){
+                    const hits=document.elementsFromPoint(x,y);
+                    if(hits[0]?.closest('.village-close,.village-fairy'))continue;
+                    if(hits.map(e=>e.closest('[data-explore-zone]')).find(Boolean)?.dataset.exploreZone!==key)continue;
+                    const d=(x-cx)**2+(y-cy)**2;
+                    if(d<distance){distance=d;best={x,y,id:1}}
+                  }
+                  if(!best)throw Error('No reachable visible artwork: '+key);
+                  return best;
+                },key);
+                const gesture=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
+                await gesture.goto('http://localhost:8765/');
+                await gesture.locator('.village-scene').scrollIntoViewIfNeeded();
+                const client=await gesture.context().newCDPSession(gesture);
+                const center=key=>artPoint(gesture,key);
+                const touch=async(type,point)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
+                const first=await center('harp'),second=await center('dancer'),third=await center('accordion');
+                const scroll=await gesture.evaluate(()=>scrollY);
+                await touch('touchStart',first);
+                const card=gesture.locator('#village-tooltip');
+                await card.waitFor({state:'visible'});
+                assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
+                const box1=await card.boundingBox();
+                await touch('touchMove',second);
+                await gesture.waitForFunction(()=>document.querySelector('#village-tooltip h2').textContent==='アイリッシュダンス');
+                await touch('touchMove',third);
+                await gesture.waitForFunction(()=>document.querySelector('#village-tooltip h2').textContent==='ボタンアコーディオン');
+                await touch('touchEnd',null);
+                await gesture.waitForTimeout(120);
+                assert(await card.isVisible(),'Touch release must not close the card');
+                const box2=await card.boundingBox();
+                assert(Math.abs(box1.y+box1.height-box2.y-box2.height)<=1,'Stable bottom edge');
+                assert(box2.width<=360&&box2.height<=150&&box2.y+box2.height<=844,'Compact bottom card');
+                assert.equal(await gesture.evaluate(()=>scrollY),scroll,'Exploration must not scroll the page');
+                assert(await card.evaluate(e=>getComputedStyle(e).pointerEvents==='none'&&getComputedStyle(e.querySelector('button')).pointerEvents==='auto'));
+                await gesture.screenshot({path:'screenshots/v19-mobile-gesture.png'});
+                const closeTarget=await gesture.locator('.village-close').evaluate(e=>{const r=e.getBoundingClientRect(),hit=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return {width:r.width,height:r.height,hit:hit?.closest('.village-close')===e}});
+                assert(closeTarget.hit&&closeTarget.width>=44&&closeTarget.height>=44,'Close must have accessible unobstructed touch target');
+                await gesture.locator('.village-close').tap();
+                await card.waitFor({state:'hidden',timeout:3000});
+                await gesture.waitForTimeout(350);
+                assert(!(await card.isVisible()),'Compatibility events must not reopen dismissed card');
+                console.log('V19_GESTURE_PASS',JSON.stringify({box1,box2,scroll,closeTarget}));
+                {const p=await artPoint(gesture,'harp');await gesture.touchscreen.tap(p.x,p.y);}
+                await card.waitFor({state:'visible'});
+                assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
+                await gesture.locator('.village-close').tap();
+                await card.waitFor({state:'hidden'});
+                // Start from actual player art outside the old marker and slide.
+                const offCenter=await gesture.evaluate(()=>{
+                  const zone=[...document.querySelectorAll('[data-explore-zone="harp"]')].sort((a,b)=>b.offsetWidth*b.offsetHeight-a.offsetWidth*a.offsetHeight)[0];
+                  const z=zone.getBoundingClientRect(),b=document.querySelector('[data-village="harp"]').getBoundingClientRect();
+                  for(let y=z.top+3;y<z.bottom-3;y+=4)for(let x=z.left+3;x<z.right-3;x+=4){
+                    if(x<=b.right&&x>=b.left&&y<=b.bottom&&y>=b.top)continue;
+                    if(document.elementsFromPoint(x,y).map(e=>e.closest('[data-explore-zone]')).find(Boolean)?.dataset.exploreZone==='harp')return {x,y,id:3};
+                  }
+                  return null;
+                });
+                assert(offCenter,'Harp silhouette needs reachable points beyond old marker');
+                const zoneScroll=await gesture.evaluate(()=>scrollY);
+                await touch('touchStart',offCenter);
+                await card.waitFor({state:'visible'});
+                assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
+                const zoneDest={...(await center('dancer')),id:offCenter.id};
+                await touch('touchMove',zoneDest);
+                try{
+                  await gesture.waitForFunction(()=>document.querySelector('#village-tooltip h2').textContent==='アイリッシュダンス',{},{timeout:5000});
+                }catch(err){
+                  console.log('V19_SILHOUETTE_FAILURE',JSON.stringify(await gesture.evaluate(p=>({title:document.querySelector('#village-tooltip h2').textContent,hit:document.elementFromPoint(p.x,p.y)?.outerHTML.slice(0,500),scrollY,active:[...document.querySelectorAll('[data-village][aria-pressed="true"]')].map(e=>e.dataset.village)}),zoneDest)));
+                  await gesture.screenshot({path:'screenshots/v19-silhouette-failure.png'});
+                  throw err;
+                }
+                await touch('touchEnd',null);
+                assert.equal(await gesture.evaluate(()=>scrollY),zoneScroll,'Silhouette drag should not scroll');
+                console.log('V19_SILHOUETTE_PASS',JSON.stringify(offCenter));
+                await gesture.locator('.village-close').tap();
+                await card.waitFor({state:'hidden'});
+                // A swipe beginning in the open sky uses native vertical scrolling.
+                const blank=await gesture.locator('.village-scene').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width*.53,y:r.top+r.height*.12,id:2}});
+                const nativeBefore=await gesture.evaluate(()=>scrollY);
+                await touch('touchStart',blank);
+                for(let i=1;i<=5;i++)await touch('touchMove',{...blank,y:blank.y-i*24});
+                await touch('touchEnd',null);
+                await gesture.waitForFunction(y=>Math.abs(scrollY-y)>20,nativeBefore);
+                assert(!(await card.isVisible()),'Sky scroll must not open a card');
+                console.log('V19_NATIVE_SCROLL_PASS',nativeBefore,await gesture.evaluate(()=>scrollY));
+                // Exercise a real overlap of a legacy marker and another visible silhouette.
+                await gesture.locator('.village-scene').scrollIntoViewIfNeeded();
+                const conflict=await gesture.evaluate(()=>{
+                  const s=document.querySelector('.village-scene').getBoundingClientRect();
+                  for(let y=Math.max(1,s.top);y<Math.min(innerHeight-1,s.bottom);y+=3)for(let x=Math.max(1,s.left);x<Math.min(innerWidth-1,s.right);x+=3){
+                    const hits=document.elementsFromPoint(x,y),mark=hits[0]?.closest('.village-spot'),zone=hits.map(e=>e.closest('[data-explore-zone]')).find(Boolean);
+                    if(mark&&zone&&mark.dataset.village!==zone.dataset.exploreZone)return {x,y,marker:mark.dataset.village,expected:zone.dataset.exploreZone};
+                  }
+                  return null;
+                });
+                assert(conflict,'Find at least one real marker/art overlap');
+                await gesture.touchscreen.tap(conflict.x,conflict.y);
+                await card.waitFor({state:'visible'});
+                assert.equal(await gesture.locator('.village-spot[aria-pressed="true"]').getAttribute('data-village'),conflict.expected);
+                console.log('V19_ART_PRIORITY_PASS',JSON.stringify(conflict));
+                await gesture.close();
+                // Verify actual two-finger browser zoom in a separate clean context.
+                const zoom=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+                await zoom.goto('http://localhost:8765/');
+                await zoom.locator('.village-scene').scrollIntoViewIfNeeded();
+                const zc=await zoom.context().newCDPSession(zoom);
+                const zb=await zoom.locator('.village-scene').boundingBox();
+                const zx=zb.x+zb.width*.5,zy=zb.y+zb.height*.15;
+                const initialScale=await zoom.evaluate(()=>visualViewport.scale);
+                const pair=d=>[{x:zx-d,y:zy,id:1},{x:zx+d,y:zy,id:2}];
+                await zc.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:pair(24)});
+                for(const d of [36,48,60,76,92]){
+                  await zc.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:pair(d)});
+                  await zoom.waitForTimeout(30);
+                }
+                await zc.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                await zoom.waitForFunction(s=>visualViewport.scale>s*1.1,initialScale);
+                console.log('V19_PINCH_PASS',initialScale,await zoom.evaluate(()=>visualViewport.scale));
+                await zoom.close();
+                // Keep text complete and the bottom stable at representative phone widths.
+                for(const cw of [320,390,760]){
+                  const small=await browser.newPage({viewport:{width:cw,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
+                  await small.goto('http://localhost:8765/');
+                  const tip=small.locator('#village-tooltip');
+                  let maxH=0;
+                  for(const key of ['harp','flute','accordion','concertina','fairy']){
+                    const btn=small.locator('[data-village="'+key+'"]');
+                    await btn.waitFor({state:'visible'});
+                    await btn.scrollIntoViewIfNeeded();
+                    await btn.focus();await small.keyboard.press('Enter');
+                    await tip.waitFor({state:'visible'});
+                    const info=await tip.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.querySelector('.village-tooltip-desc');return {w:r.width,h:r.height,bottom:r.bottom,overflow:p.scrollWidth>p.clientWidth+1||p.scrollHeight>p.clientHeight+1,text:p.textContent}});
+                    assert(info.w<=360&&info.h<=150&&Math.abs(info.bottom-(844-8))<=1&&!info.overflow&&info.text.length>15,JSON.stringify({cw,key,info}));
+                    maxH=Math.max(maxH,info.h);
+                    await small.keyboard.press('Escape');await tip.waitFor({state:'hidden'});
+                  }
+                  console.log('V19_CARD_WIDTH_PASS',cw,maxH);
+                  await small.close();
+                }
                 const phone=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
                 await phone.goto('http://localhost:8765/');
+                await phone.locator('.village-scene').scrollIntoViewIfNeeded();
                 assert.match(await phone.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);
                 for(const key of ['whistle','flute','harp','fiddle','bodhran','dancer','accordion','concertina','bouzouki','clap','stout']){
-                  const b=phone.locator('[data-village="'+key+'"] span');await b.scrollIntoViewIfNeeded();await b.tap();
+                  const b=phone.locator('[data-village="'+key+'"] span');await b.scrollIntoViewIfNeeded();
+                  const p=await artPoint(phone,key);await phone.touchscreen.tap(p.x,p.y);
                   await phone.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0},key);
                   assert.equal(await phone.locator('.layered-village').getAttribute('data-layout'),'portrait');
                   if(key==='dancer'||key==='concertina'){
@@ -437,9 +589,17 @@ jobs:
                     assert(await phone.locator('[data-character="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom&&r.height/s.height<.31&&r.height/s.height>.26}),'Full-body perspective bounds portrait');
                   }
                   assert(await phone.locator('[data-furniture]').evaluateAll(ns=>ns.every(i=>i.currentSrc.includes('village-portrait-')&&i.naturalWidth===900&&i.naturalHeight===1350)));
-                  await phone.locator('.village-close').tap();
+                  assert(await phone.locator('#village-tooltip').isVisible(),'The information card must remain open between players');
+                  assert.equal(await phone.locator('#village-tooltip h2').innerText(),(await phone.locator('[data-village="'+key+'"]').getAttribute('aria-label')).replace('の解説',''));
                 }
                 await phone.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.motion&&i.complete));
+                assert.equal(await phone.locator('.layered-village').getAttribute('data-session-complete'),'true');
+                assert.equal(await phone.locator('.layered-village').getAttribute('data-discovered'),'11');
+                assert(await phone.locator('#village-tooltip').isVisible(),'Completing the session must not require manual dismissal');
+                await phone.screenshot({path:'screenshots/v19-session-with-caption.png'});
+                console.log('V19_SESSION_WITHOUT_DISMISS_PASS',11);
+                await phone.locator('.village-close').tap();
+                await phone.locator('#village-tooltip').waitFor({state:'hidden'});
                 await phone.locator('.village-session-toggle').tap();
                 await phone.waitForFunction(()=>[...document.querySelectorAll('[data-character]')].every(i=>i.getAttribute('src')===i.dataset.still));
                 await phone.setViewportSize({width:1024,height:768});
@@ -645,6 +805,28 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp > SHA256SUMS.txt
+      - name: Enforce exact director-approved v19 release
+        run: |
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('scripts/v19_adoption.json')
+          if not p.exists():
+              import os
+              assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
+          else:
+              a=json.loads(p.read_text())
+              r=Path('release')
+              m=json.loads((r/'layered-release-manifest.json').read_text())
+              assert m['v19_mobile_review']['status']=='approved'
+              lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
+              assert len(lines)==92
+              content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
+              assert len(content.splitlines())==91
+              assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256'], 'Release files differ from approved review'
+              assert m['v19_mobile_review']['adoption']['review_head']==a['review_head']
+              print('V19_APPROVED_RELEASE_MATCH: all 91 non-manifest files exact; manifest approval metadata only')
+          PY
       - name: Verify release integrity
         run: |
           cd release
