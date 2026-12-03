@@ -136,7 +136,7 @@ addEventListener('pagehide',()=>{endHint();exploreObserver.disconnect()},{once:t
 
 def build_touch_zones(root,m,draw_order):
     """Derive actual portrait hit shapes from approved still alpha; no image output."""
-    nodes=[];counts={};reference={};polygons={};precise={}
+    nodes=[];counts={};reference={};polygons={};precise={};point_count=0;polygon_bytes=0
     rects=m['v13_depth_candidate']['portrait']
     assert len(draw_order)==len(set(draw_order))==len(rects) and set(draw_order)==set(rects)
     for key in draw_order:
@@ -164,19 +164,11 @@ def build_touch_zones(root,m,draw_order):
         # Trace at the final portrait resolution, retaining internal holes and
         # detached visible details instead of dilating and filling every void.
         rings,_=cv2.findContours(reference[key].astype(np.uint8),cv2.RETR_TREE,cv2.CHAIN_APPROX_SIMPLE)
-        best=None
-        for epsilon in (.6,.35,0.0):
-            parts=[cv2.approxPolyDP(r,epsilon,True).reshape(-1,2) for r in rings]
-            parts=[p for p in parts if len(p)>=3 and cv2.contourArea(p)>0]
-            assert parts,key
-            raster=np.zeros((1350,900),dtype=np.uint8)
-            cv2.fillPoly(raster,parts,1)
-            error=int(np.count_nonzero(reference[key]!=(raster>0)))
-            candidate=(error,parts,raster)
-            if best is None or error<best[0]:best=candidate
-            if error<=max(8,int(reference[key].sum())*.001):break
-        _,parts,raster=best
-        precise[key]=raster
+        # Bound the initial document cost: 1.3 portrait-pixel simplification,
+        # keeping holes and disconnected details. Audit the emitted walk below.
+        parts=[cv2.approxPolyDP(r,1.3,True).reshape(-1,2) for r in rings]
+        parts=[p for p in parts if len(p)>=3 and cv2.contourArea(p)>0]
+        assert parts,key
         parts.sort(key=cv2.contourArea,reverse=True)
         # A single even-odd CSS polygon with zero-width bridges supports
         # disjoint regions and holes without changing the accessible buttons.
@@ -187,7 +179,16 @@ def build_touch_zones(root,m,draw_order):
             walk.extend(ring+[ring[0],origin])
         bx,by,bw,bh=cv2.boundingRect(np.concatenate(parts))
         assert bw>2 and bh>2,key
-        polygon=','.join(f'{(px-bx)/bw*100:.4f}% {(py-by)/bh*100:.4f}%' for px,py in walk)
+        norm=[(round((px-bx)/bw*100,2),round((py-by)/bh*100,2)) for px,py in walk]
+        polygon=','.join(f'{px:g}% {py:g}%' for px,py in norm)
+        point_count+=len(walk)
+        polygon_bytes+=len(polygon.encode('ascii'))
+        # Rasterize the exact serialized, bridged coordinates; more conservative
+        # than measuring individual rings before CSS serialization.
+        raster=np.zeros((1350,900),dtype=np.uint8)
+        emitted=np.rint(np.array(norm)*np.array([bw,bh])/100+np.array([bx,by])).astype(np.int32)
+        cv2.fillPoly(raster,[emitted],1)
+        precise[key]=raster
         style=f'left:{bx/900*100:.6f}%;top:{by/1350*100:.6f}%;width:{bw/900*100:.6f}%;height:{bh/1350*100:.6f}%;clip-path:polygon(evenodd,{polygon})'
         nodes.append(f'<span class="v19-touch-zone" data-explore-zone="{key}" style="{style}"></span>')
         counts[key]=len(parts)
@@ -208,9 +209,10 @@ def build_touch_zones(root,m,draw_order):
     confusion_after=int(np.count_nonzero(foreground & (after>0) & (truth!=after)))
     ordered_wrong=int(np.count_nonzero(foreground & (truth!=ordered)))
     blank=~foreground
-    report={'reference_pixels':total,'previous_mismatch_pixels':wrong_before,'ordered_mismatch_pixels':ordered_wrong,'precise_mismatch_pixels':wrong_after,'precise_wrong_player_pixels':confusion_after,'precise_mismatch_percent':round(100*wrong_after/total,5),'ordered_background_pixels':int(np.count_nonzero(blank & (ordered>0))),'precise_background_pixels':int(np.count_nonzero(blank & (after>0))),'previous_order':sorted(draw_order),'draw_order':draw_order,'scope':'static alpha>=48 vs even-odd rasterized contours; excludes furniture, marker fallback and motion poses'}
+    report={'reference_pixels':total,'previous_mismatch_pixels':wrong_before,'ordered_mismatch_pixels':ordered_wrong,'precise_mismatch_pixels':wrong_after,'precise_wrong_player_pixels':confusion_after,'precise_mismatch_percent':round(100*wrong_after/total,5),'polygon_bytes':polygon_bytes,'polygon_points':point_count,'ordered_background_pixels':int(np.count_nonzero(blank & (ordered>0))),'precise_background_pixels':int(np.count_nonzero(blank & (after>0))),'previous_order':sorted(draw_order),'draw_order':draw_order,'scope':'static alpha>=48 vs rasterized serialized bridged polygons; excludes furniture, marker fallback and motion poses'}
     assert ordered_wrong<wrong_before and wrong_after<ordered_wrong and wrong_after/total<.01,report
     assert report['precise_background_pixels']<report['ordered_background_pixels'],report
+    assert polygon_bytes<=32000,report
     print('V19_DEPTH_QA',json.dumps(report))
     return '<div class="v19-touch-zones" aria-hidden="true">'+''.join(nodes)+'</div>',counts,report
 
