@@ -43,7 +43,17 @@ def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
     # Candidate may be evaluated on PR or explicit offline QA only; merging it
     # without a new exact director approval cannot publish.
-    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request' or sys.argv[1:]==['--local-review'], 'v20 is not approved for release'
+    event=os.environ.get('GITHUB_EVENT_NAME')
+    local=sys.argv[1:]==['--local-review']
+    assert local or event=='pull_request' or (event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main')
+    approval_path=Path('scripts/v20_adoption.json')
+    approval=json.loads(approval_path.read_text()) if approval_path.is_file() else None
+    if event!='pull_request' and not local:assert approval is not None
+    if approval is not None:
+        assert approval['version']=='v20' and approval['status']=='approved'
+        assert approval['base']==BASE and approval['review_head']=='e7b082d3502a38451e73d47ee5c959119f9ecbb3'
+        assert approval['review_run_id']==47019249847 and approval['review_artifact_id']==15679215046
+        assert approval['authorization']=="ok：v20を正式採用し、main統合・公開・公開後QAを実行してください。"
     root=Path('assets');hpath=Path('index.html');cpath=Path('style.css');mpath=Path('layered-release-manifest.json')
     files=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(root.glob('*.webp'))
     before={str(p):digest(p) for p in files}
@@ -88,6 +98,16 @@ def main():
     hpath.write_text(h);cpath.write_text(css)
     assert all(digest(Path(p))==sha for p,sha in before.items() if p not in ('index.html','style.css'))
     m['v20_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'desktop':'11 static alpha contours in draw order; invisible markers; hover without mouse click pin; keyboard activation retained','portrait_flock_pixels':FLOCK,'unchanged_webp_count':sum(p.endswith('.webp') for p in before),'desktop_contour_points':coords,'new_html_bytes':len(overlay.encode())}
+    if approval is not None:
+        assert digest(hpath)==approval['review_index_sha256']
+        assert digest(cpath)==approval['review_css_sha256']
+        review_bytes=(json.dumps(m,ensure_ascii=False,indent=2)+'\n').encode('utf-8')
+        assert hashlib.sha256(review_bytes).hexdigest()==approval['review_manifest_sha256']
+        release_sums=''.join(f'{digest(p)}  {p}\n' for p in files).encode()
+        assert hashlib.sha256(release_sums).hexdigest()==approval['release_without_manifest_sha256']
+        m['v20_review']['status']='approved'
+        m['v20_review']['adoption']=approval
+        print('V20_APPROVED_RELEASE_MATCH: exact 91 reviewed files; manifest approval metadata only')
     mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V20_REVIEW',json.dumps(m['v20_review']))
 
