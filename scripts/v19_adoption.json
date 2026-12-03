@@ -1,0 +1,16 @@
+{
+  "version": "v19",
+  "status": "approved",
+  "base": "cfde6fec5cf14ce3d3e9964f4b077d1b6a495026",
+  "review_head": "9542e4980c8d1a9943fc6ddbbdc80eadc42dc5ab",
+  "review_run_id": 47001753094,
+  "review_artifact_id": 15669378198,
+  "review_zip_sha256": "066a554283e1dbef953a57bc82bfe5d89ec1578da810d70041b9ffe27811dea6",
+  "review_manifest_sha256": "472a2c4dc1e13fb6deaae3c33f20bd0310721b76d9915b73aa4031c8e74f5739",
+  "review_sha256sums_sha256": "3e90a47f8af1b4210a39024d19b791ed33cef803930c046c0b8e1d563a7317bd",
+  "release_without_manifest_sha256": "e13b69d7d0460faba781c0ee9136d836f589c8ac3aed296a4658d1b52fbe82ab",
+  "review_index_sha256": "a2ee7f272b69e27e782f64286be0ac069e44062c7a740162c1fd24867f151df8",
+  "review_css_sha256": "69b46d7a5c72c3cf6320043a420c855127e4f5eff55ea1408e4b2cb57841c185",
+  "authorization": "ok：v19を正式採用し、main統合・公開・公開後QAを実行してください。",
+  "scope": "v19 mobile interaction only; preserve all 86 release WebPs; Android real-device review outstanding"
+}

@@ -805,6 +805,28 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp > SHA256SUMS.txt
+      - name: Enforce exact director-approved v19 release
+        run: |
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('scripts/v19_adoption.json')
+          if not p.exists():
+              import os
+              assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
+          else:
+              a=json.loads(p.read_text())
+              r=Path('release')
+              m=json.loads((r/'layered-release-manifest.json').read_text())
+              assert m['v19_mobile_review']['status']=='approved'
+              lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
+              assert len(lines)==92
+              content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
+              assert len(content.splitlines())==91
+              assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256'], 'Release files differ from approved review'
+              assert m['v19_mobile_review']['adoption']['review_head']==a['review_head']
+              print('V19_APPROVED_RELEASE_MATCH: all 91 non-manifest files exact; manifest approval metadata only')
+          PY
       - name: Verify release integrity
         run: |
           cd release

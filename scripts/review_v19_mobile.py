@@ -218,7 +218,16 @@ def build_touch_zones(root,m,draw_order):
 
 def main():
     event=os.environ.get('GITHUB_EVENT_NAME')
-    assert event=='pull_request', 'v19 requires review before main integration'
+    assert event=='pull_request' or (event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main'), 'Only PR or main QA may assemble v19'
+    approval_path=Path('scripts/v19_adoption.json')
+    approval=json.loads(approval_path.read_text()) if approval_path.is_file() else None
+    if event!='pull_request':assert approval is not None, 'v19 adoption record required'
+    if approval is not None:
+        assert approval['version']=='v19' and approval['status']=='approved'
+        assert approval['review_head']=='9542e4980c8d1a9943fc6ddbbdc80eadc42dc5ab'
+        assert approval['review_run_id']==47001753094 and approval['review_artifact_id']==15669378198
+        assert approval['base']=='cfde6fec5cf14ce3d3e9964f4b077d1b6a495026'
+        assert approval['authorization']=='ok：v19を正式採用し、main統合・公開・公開後QAを実行してください。'
     root=Path('assets')
     before={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in root.glob('*.webp')}
     hpath=Path('index.html');cpath=Path('style.css')
@@ -258,6 +267,15 @@ def main():
     assert len(before)==len(list(root.glob('*.webp')))
     hpath.write_text(h);cpath.write_text(css)
     m['v19_mobile_review']={'status':'review','base':'cfde6fec5cf14ce3d3e9964f4b077d1b6a495026','unchanged_webp_count':len(before),'card':'compact fixed bottom, pointer-transparent except close','touch':'silhouette-based player drag; blank native vertical scroll; pinch zoom; no permanent mobile markers','silhouette_rings':zone_counts,'depth_qa':depth_report,'artwork':'unchanged'}
+    if approval is not None:
+        # Reproduce the tested review content before adding approval metadata.
+        assert hashlib.sha256(hpath.read_bytes()).hexdigest()==approval['review_index_sha256'], 'Reviewed HTML changed'
+        assert hashlib.sha256(cpath.read_bytes()).hexdigest()==approval['review_css_sha256'], 'Reviewed CSS changed'
+        review_bytes=(json.dumps(m,ensure_ascii=False,indent=2)+'\n').encode('utf-8')
+        assert hashlib.sha256(review_bytes).hexdigest()==approval['review_manifest_sha256'], 'Reviewed manifest changed'
+        m['v19_mobile_review']['status']='approved'
+        m['v19_mobile_review']['adoption']={k:approval[k] for k in ('review_head','review_run_id','review_artifact_id','review_manifest_sha256','review_index_sha256','review_css_sha256','release_without_manifest_sha256')}
+        print('V19_APPROVED_HTML_CSS_MATCH',approval['review_index_sha256'],approval['review_css_sha256'])
     mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V19_MOBILE_REVIEW',json.dumps(m['v19_mobile_review']))
 if __name__=='__main__':main()
