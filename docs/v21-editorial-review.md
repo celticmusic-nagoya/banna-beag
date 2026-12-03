@@ -9,3 +9,9 @@ Initial QA 47033177423 failed at immediate visibility assertion after closing fa
 ## Narrow-width visual refinement
 
 Run 47033864627: browser regression, exact v20 baseline, release checksums and Lighthouse passed. Artifact 15685640954 actual 320px capture showed lonely final 市） and 表示 fragments. Group city as an unbroken inline span, deliberately break before it at <=360px, shorten Instagram disclosure/link labels, verify narrow action lines. No additional scene or asset changes. Re-run all gates on new head before adoption.
+
+## Director approval — 2026-12-03
+
+ok：v21を正式採用し、main統合・公開・公開後QAを実行してください。
+
+Approved exact head 0465707dea1adcee8a978ba0e2a62b33d243e19a, successful Browser QA 47034672228, artifact 15685962788. Rechecked downloaded ZIP digest, CRC and all 92 checksums; all 86 WebPs byte-identical to v20. Only HTML, CSS and manifest/checksum metadata differ. Lighthouse median 93, other categories 100. Exact approved 91 non-manifest files and original manifest pinned in scripts/v21_adoption.json. Main QA and public-byte verification required. Windows native and Android physical-device QA remain outstanding.

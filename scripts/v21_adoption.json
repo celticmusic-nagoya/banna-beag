@@ -1,0 +1,16 @@
+{
+  "version": "v21",
+  "status": "approved",
+  "base": "2ee40bbcebfd22998825f45e3f600a7b2b104fca",
+  "review_head": "0465707dea1adcee8a978ba0e2a62b33d243e19a",
+  "review_run_id": 47034672228,
+  "review_artifact_id": 15685962788,
+  "review_zip_sha256": "ec90037716d4bc246840942e81b3325e84bd8b7e581ffdba3e1e14d46334cb1a",
+  "review_manifest_sha256": "2fdfd5248f6e70b3f1750fff6c4fbda66ab2b11bf5b2285231674ffbb777cd66",
+  "review_sha256sums_sha256": "8c7c63ff7e136f3c696d4606fd35af92ae6a5b6e78d445740b5b55b010cee175",
+  "release_without_manifest_sha256": "0c9111c0c8d6d4eee32aea37dec8e7e4ba6acc424dc57ff724d9c9516333453e",
+  "review_index_sha256": "51342ffbef9478784dbbfa05f82c1af0a203feb4c82674ab73c7e94dedb08afa",
+  "review_css_sha256": "ae132edeeda1c3eb63413646263340d7d8be55619d01853c8610a96db5910453",
+  "authorization": "ok：v21を正式採用し、main統合・公開・公開後QAを実行してください。",
+  "scope": "Exact reviewed v21 editorial and dismissal changes; 86 unchanged WebPs; Windows and Android physical-device QA outstanding"
+}

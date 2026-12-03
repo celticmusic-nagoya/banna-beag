@@ -44,7 +44,16 @@ STYLE='''
 '''
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
-    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request','v21 candidate requires adoption before publishing'
+    event=os.environ.get('GITHUB_EVENT_NAME')
+    assert event=='pull_request' or (event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main')
+    approval_path=Path('scripts/v21_adoption.json')
+    approval=json.loads(approval_path.read_text()) if approval_path.is_file() else None
+    if event!='pull_request':assert approval is not None
+    if approval is not None:
+        assert approval['version']=='v21' and approval['status']=='approved'
+        assert approval['base']==BASE and approval['review_head']=='0465707dea1adcee8a978ba0e2a62b33d243e19a'
+        assert approval['review_run_id']==47034672228 and approval['review_artifact_id']==15685962788
+        assert approval['authorization']=="ok：v21を正式採用し、main統合・公開・公開後QAを実行してください。"
     hpath=Path('index.html');cpath=Path('style.css');mpath=Path('layered-release-manifest.json')
     files=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(Path('assets').glob('*.webp'))
     before={str(p):digest(p) for p in files}
@@ -87,6 +96,15 @@ mobile.addEventListener('change',()=>{desktopDismissPoint=null});
     hpath.write_text(h);cpath.write_text(css)
     assert all(digest(Path(p))==sha for p,sha in before.items() if p not in ('index.html','style.css'))
     m['v21_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'scope':'editorial typography and event layout; suppress stationary desktop hover after explicit tooltip dismissal','unchanged_webp_count':86,'village_html_unchanged':True,'desktop_dismissal_guard':True,'event_facts_unchanged':True}
+    if approval is not None:
+        assert digest(hpath)==approval['review_index_sha256']
+        assert digest(cpath)==approval['review_css_sha256']
+        assert hashlib.sha256((json.dumps(m,ensure_ascii=False,indent=2)+'\n').encode('utf-8')).hexdigest()==approval['review_manifest_sha256']
+        release_sums=''.join(f'{digest(p)}  {p}\n' for p in files).encode()
+        assert hashlib.sha256(release_sums).hexdigest()==approval['release_without_manifest_sha256']
+        m['v21_review']['status']='approved'
+        m['v21_review']['adoption']=approval
+        print('V21_APPROVED_RELEASE_MATCH: exact 91 reviewed files; manifest approval metadata only')
     mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V21_EDITORIAL_REVIEW',json.dumps(m['v21_review']))
 if __name__=='__main__':main()

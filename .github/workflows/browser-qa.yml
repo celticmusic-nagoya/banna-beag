@@ -219,7 +219,7 @@ jobs:
         run: python3 scripts/review_v19_mobile.py
       - name: Prepare exact director-approved v20 desktop hover and portrait flock
         run: python3 scripts/review_v20_hover_flock.py
-      - name: Prepare v21 editorial typography candidate
+      - name: Prepare exact director-approved v21 editorial release
         run: python3 scripts/review_v21_editorial.py
       - name: Verify approved photo assets
         run: |
@@ -870,17 +870,24 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp > SHA256SUMS.txt
-      - name: Enforce unapproved v21 review boundary
+      - name: Enforce exact director-approved v21 release
         run: |
           python3 - <<'PY'
-          import json,os
+          import json,hashlib
           from pathlib import Path
-          assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
-          m=json.loads(Path('release/layered-release-manifest.json').read_text())
+          a=json.loads(Path('scripts/v21_adoption.json').read_text())
+          r=Path('release')
+          m=json.loads((r/'layered-release-manifest.json').read_text())
           assert m['v20_review']['status']=='approved'
-          assert m['v21_review']['status']=='review' and m['v21_review']['unchanged_webp_count']==86
-          assert m['v21_review']['village_html_unchanged'] and m['v21_review']['desktop_dismissal_guard']
-          print('V21_REVIEW_ONLY: no publish without exact adoption')
+          v=m['v21_review']
+          assert v['status']=='approved' and v['adoption']==a
+          assert v['unchanged_webp_count']==86 and v['village_html_unchanged'] and v['desktop_dismissal_guard']
+          lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
+          assert len(lines)==92
+          content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
+          assert len(content.splitlines())==91
+          assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256']
+          print('V21_APPROVED_RELEASE_MATCH: all 91 non-manifest files exact')
           PY
       - name: Verify release integrity
         run: |
