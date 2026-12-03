@@ -426,11 +426,28 @@ jobs:
                 await motionPage.close();
               }
               if(width===390){
+                const artPoint=async (p,key)=>p.evaluate(key=>{
+                  const scene=document.querySelector('.village-scene'),s=scene.getBoundingClientRect();
+                  const marker=document.querySelector('[data-village="'+key+'"]').getBoundingClientRect();
+                  const cx=marker.left+marker.width/2,cy=marker.top+marker.height/2;
+                  const zone=document.querySelector('[data-explore-zone="'+key+'"]'),z=zone.getBoundingClientRect();
+                  if(!CSS.supports('clip-path','polygon(evenodd,0% 0%,100% 0%,0% 100%)'))throw Error('Even-odd clip path unsupported');
+                  let best=null,distance=Infinity;
+                  for(let y=Math.max(1,z.top+1);y<Math.min(innerHeight-1,z.bottom);y+=3)for(let x=Math.max(1,z.left+1);x<Math.min(innerWidth-1,z.right);x+=3){
+                    const hits=document.elementsFromPoint(x,y);
+                    if(hits[0]?.closest('.village-close,.village-fairy'))continue;
+                    if(hits.map(e=>e.closest('[data-explore-zone]')).find(Boolean)?.dataset.exploreZone!==key)continue;
+                    const d=(x-cx)**2+(y-cy)**2;
+                    if(d<distance){distance=d;best={x,y,id:1}}
+                  }
+                  if(!best)throw Error('No reachable visible artwork: '+key);
+                  return best;
+                },key);
                 const gesture=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
                 await gesture.goto('http://localhost:8765/');
                 await gesture.locator('.village-scene').scrollIntoViewIfNeeded();
                 const client=await gesture.context().newCDPSession(gesture);
-                const center=async key=>gesture.locator('[data-village="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,id:1}});
+                const center=key=>artPoint(gesture,key);
                 const touch=async(type,point)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:point?[point]:[]});
                 const first=await center('harp'),second=await center('dancer'),third=await center('accordion');
                 const scroll=await gesture.evaluate(()=>scrollY);
@@ -459,7 +476,7 @@ jobs:
                 await gesture.waitForTimeout(350);
                 assert(!(await card.isVisible()),'Compatibility events must not reopen dismissed card');
                 console.log('V19_GESTURE_PASS',JSON.stringify({box1,box2,scroll,closeTarget}));
-                await gesture.locator('[data-village="harp"] span').tap();
+                {const p=await artPoint(gesture,'harp');await gesture.touchscreen.tap(p.x,p.y);}
                 await card.waitFor({state:'visible'});
                 assert.equal(await card.locator('h2').innerText(),'アイリッシュハープ');
                 await gesture.locator('.village-close').tap();
@@ -470,7 +487,7 @@ jobs:
                   const z=zone.getBoundingClientRect(),b=document.querySelector('[data-village="harp"]').getBoundingClientRect();
                   for(let y=z.top+3;y<z.bottom-3;y+=4)for(let x=z.left+3;x<z.right-3;x+=4){
                     if(x<=b.right&&x>=b.left&&y<=b.bottom&&y>=b.top)continue;
-                    if(document.elementFromPoint(x,y)?.dataset.exploreZone==='harp')return {x,y,id:3};
+                    if(document.elementsFromPoint(x,y).map(e=>e.closest('[data-explore-zone]')).find(Boolean)?.dataset.exploreZone==='harp')return {x,y,id:3};
                   }
                   return null;
                 });
@@ -502,6 +519,21 @@ jobs:
                 await gesture.waitForFunction(y=>Math.abs(scrollY-y)>20,nativeBefore);
                 assert(!(await card.isVisible()),'Sky scroll must not open a card');
                 console.log('V19_NATIVE_SCROLL_PASS',nativeBefore,await gesture.evaluate(()=>scrollY));
+                // Exercise a real overlap of a legacy marker and another visible silhouette.
+                await gesture.locator('.village-scene').scrollIntoViewIfNeeded();
+                const conflict=await gesture.evaluate(()=>{
+                  const s=document.querySelector('.village-scene').getBoundingClientRect();
+                  for(let y=Math.max(1,s.top);y<Math.min(innerHeight-1,s.bottom);y+=3)for(let x=Math.max(1,s.left);x<Math.min(innerWidth-1,s.right);x+=3){
+                    const hits=document.elementsFromPoint(x,y),mark=hits[0]?.closest('.village-spot'),zone=hits.map(e=>e.closest('[data-explore-zone]')).find(Boolean);
+                    if(mark&&zone&&mark.dataset.village!==zone.dataset.exploreZone)return {x,y,marker:mark.dataset.village,expected:zone.dataset.exploreZone};
+                  }
+                  return null;
+                });
+                assert(conflict,'Find at least one real marker/art overlap');
+                await gesture.touchscreen.tap(conflict.x,conflict.y);
+                await card.waitFor({state:'visible'});
+                assert.equal(await gesture.locator('.village-spot[aria-pressed="true"]').getAttribute('data-village'),conflict.expected);
+                console.log('V19_ART_PRIORITY_PASS',JSON.stringify(conflict));
                 await gesture.close();
                 // Verify actual two-finger browser zoom in a separate clean context.
                 const zoom=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'reduce'});
@@ -546,7 +578,8 @@ jobs:
                 await phone.locator('.village-scene').scrollIntoViewIfNeeded();
                 assert.match(await phone.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);
                 for(const key of ['whistle','flute','harp','fiddle','bodhran','dancer','accordion','concertina','bouzouki','clap','stout']){
-                  const b=phone.locator('[data-village="'+key+'"] span');await b.scrollIntoViewIfNeeded();await b.tap();
+                  const b=phone.locator('[data-village="'+key+'"] span');await b.scrollIntoViewIfNeeded();
+                  const p=await artPoint(phone,key);await phone.touchscreen.tap(p.x,p.y);
                   await phone.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0},key);
                   assert.equal(await phone.locator('.layered-village').getAttribute('data-layout'),'portrait');
                   if(key==='dancer'||key==='concertina'){
