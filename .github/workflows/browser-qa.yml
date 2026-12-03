@@ -221,6 +221,8 @@ jobs:
         run: python3 scripts/review_v20_hover_flock.py
       - name: Prepare exact director-approved v21 editorial release
         run: python3 scripts/review_v21_editorial.py
+      - name: Prepare exact director-approved v22 release
+        run: python3 scripts/review_v22_events_social.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -243,6 +245,7 @@ jobs:
             for(const width of [320,360,375,390,480,481,600,700,701,768,900,901,1024,1440,1920]){
               const page=await browser.newPage({viewport:{width,height:width===1440?768:900}});
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              await page.clock.setFixedTime(new Date('2026-12-03T12:00:00+09:00'));
               const response=await page.goto('http://localhost:8765/?utm_source=chatgpt.com');
               assert.equal(response.status(),200);
               assert.equal(await page.locator('h1').count(),1);
@@ -853,6 +856,39 @@ jobs:
               await page.screenshot({path:'screenshots/home-'+width+'.png',fullPage:true});
               await page.close();
             }
+            const calendarPage=await browser.newPage({viewport:{width:390,height:844},timezoneId:'America/Los_Angeles'});
+            await calendarPage.clock.setFixedTime(new Date('2026-12-06T10:29:59+09:00'));
+            await calendarPage.goto('http://localhost:8765/');
+            assert.equal(await calendarPage.locator('.next-event').getAttribute('data-event-state'),'market-1206');
+            assert.equal(await calendarPage.locator('.next-event .eyebrow').innerText(),'次回出演');
+            assert.equal(await calendarPage.locator('#past-events').isVisible(),false);
+            async function at(instant,id,past,ended,label){
+              await calendarPage.clock.setFixedTime(new Date(instant));
+              await calendarPage.evaluate(()=>dispatchEvent(new Event('pageshow')));
+              assert.equal(await calendarPage.locator('.next-event').getAttribute('data-event-state'),id);
+              assert.equal(await calendarPage.locator('.next-event .eyebrow').innerText(),label);
+              assert.deepEqual(await calendarPage.locator('#past-events > article,#past-events > .event-feature').evaluateAll(ns=>ns.map(n=>n.id)),past);
+              assert.equal(await calendarPage.locator('.event-ended:visible').count(),ended);
+              assert.equal(await calendarPage.locator('#event-empty').isVisible(),id==='none');
+              assert(await calendarPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+            }
+            await at('2026-12-06T10:30:00+09:00','market-1206',[],0,'本日の出演');
+            await at('2026-12-06T15:29:59+09:00','market-1206',[],0,'本日の出演');
+            await at('2026-12-06T15:30:00+09:00','meieki-1224',['tsukurite-circus'],1,'次回出演');
+            assert.equal(await calendarPage.locator('.next-event a').getAttribute('href'),'#meieki-christmas');
+            await at('2026-12-24T18:40:00+09:00','meieki-1225',['tsukurite-circus'],2,'次回出演');
+            await at('2026-12-25T19:00:00+09:00','none',['meieki-christmas','tsukurite-circus'],3,'出演情報');
+            await calendarPage.locator('#events').scrollIntoViewIfNeeded();
+            await calendarPage.locator('#events').screenshot({path:'screenshots/v22-event-archive-390.png'});
+            const graph=await calendarPage.locator('#event-structured-data').evaluate(e=>JSON.parse(e.textContent)['@graph']);
+            assert.equal(graph.length,3);
+            assert(graph.every(e=>e['@type']==='Event'&&e.startDate.endsWith('+09:00')&&e.endDate.endsWith('+09:00')&&e.performer.name==='Banna Beag'));
+            const og=await calendarPage.locator('meta[property="og:image"]').getAttribute('content');
+            assert.equal(og,'https://celticmusic-nagoya.github.io/banna-beag/assets/og-banna-beag-v22.jpg');
+            const img=await calendarPage.evaluate(async()=>{const i=new Image();i.src='assets/og-banna-beag-v22.jpg';await i.decode();return [i.naturalWidth,i.naturalHeight]});
+            assert.deepEqual(img,[1200,630]);
+            console.log('V22_EVENT_BOUNDARIES_AND_SOCIAL_PASS');
+            await calendarPage.close();
             await browser.close();
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
@@ -866,28 +902,30 @@ jobs:
         run: |
           mkdir -p release/assets
           cp index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp release/
-          cp assets/*.webp release/assets/
+          cp assets/*.webp assets/og-banna-beag-v22.jpg release/assets/
           cp layered-release-manifest.json release/
           cd release
-          sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp > SHA256SUMS.txt
-      - name: Enforce exact director-approved v21 release
+          sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp assets/og-banna-beag-v22.jpg > SHA256SUMS.txt
+      - name: Enforce exact director-approved v22 release
         run: |
           python3 - <<'PY'
           import json,hashlib
           from pathlib import Path
-          a=json.loads(Path('scripts/v21_adoption.json').read_text())
+          a=json.loads(Path('scripts/v22_adoption.json').read_text())
           r=Path('release')
           m=json.loads((r/'layered-release-manifest.json').read_text())
-          assert m['v20_review']['status']=='approved'
-          v=m['v21_review']
+          assert m['v21_review']['status']=='approved'
+          v=m['v22_review']
           assert v['status']=='approved' and v['adoption']==a
-          assert v['unchanged_webp_count']==86 and v['village_html_unchanged'] and v['desktop_dismissal_guard']
+          assert v['unchanged_webp_count']==86 and v['village_explore_unchanged']
+          assert v['event_count']==3
           lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
-          assert len(lines)==92
+          assert len(lines)==93
           content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
-          assert len(content.splitlines())==91
+          assert len(content.splitlines())==92
           assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256']
-          print('V21_APPROVED_RELEASE_MATCH: all 91 non-manifest files exact')
+          assert hashlib.sha256((r/v['social_image']['file']).read_bytes()).hexdigest()==a['review_ogp_sha256']==v['social_image']['sha256']
+          print('V22_APPROVED_RELEASE_MATCH: all 92 non-manifest files exact')
           PY
       - name: Verify release integrity
         run: |

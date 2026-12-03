@@ -1,0 +1,9 @@
+# v22 event lifecycle and social share review
+
+Base v21 004a622484f72211c87f95277169bfacb42d6242. Approved source event cards: market 12/6 10:30–15:30, MEIEKI 12/24 18:00–18:40 and 12/25 18:20–19:00. No new schedule facts, no external connections. ISO +09:00 boundaries, client-side refresh on minute/visibility/pageshow, past groups move newest first; MEIEKI keeps both dates together until final appearance ends, marking expired individual rows. No JS fallback leaves original schedule readable. No server-side scheduled publication. OGP JPEG 1200x630 composed from approved village-poster-v16 WebP with restrained brand typography, no new image source; metadata static for crawlers. Schema.org Event records for the three documented appearances; no guarantee of Google rich-result eligibility on a single listing page. Existing hero and 86 WebPs preserved. QA includes 15 viewport widths and JST boundaries from an America/Los_Angeles browser. PR-only; exact candidate needs director approval before main. Windows/Android native and real social platform preview outstanding.
+
+## Director approval — 2026-12-03
+
+ok：v22を正式採用し、main統合・公開・公開後QAを実行してください。
+
+Approved exact head df751a9982317bb8e6863505bc2a49b1c6ac10fb, successful Browser QA 47043631403, release artifact 15689137838. Previous independent QA evidence: PR comment 7374442512 (93/93 checksums, 86/86 WebP identical, JPEG 1200×630). Pinned original review manifest and 92 non-manifest file digests in scripts/v22_adoption.json. Production QA and public byte check, including OGP JPEG, required. Lighthouse review median 92 (79/92/93), all other categories 100; performance variability remains. Actual SNS preview, search indexing, physical devices remain unverified. Client-side dates are scheduled endpoints, not proof of actual performances. No unrelated changes.
