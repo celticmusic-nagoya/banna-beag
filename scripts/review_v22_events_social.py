@@ -68,7 +68,16 @@ def social_art():
     with Image.open(dest) as im:assert im.size==(1200,630) and im.format=='JPEG'
     return {'source':str(src),'source_sha256':digest(src),'file':ART,'sha256':digest(dest),'width':1200,'height':630,'bytes':dest.stat().st_size}
 def main():
-    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request','v22 must be adopted before publishing'
+    event=os.environ.get('GITHUB_EVENT_NAME')
+    assert event=='pull_request' or (event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main')
+    approval_path=Path('scripts/v22_adoption.json')
+    approval=json.loads(approval_path.read_text()) if approval_path.is_file() else None
+    if event!='pull_request':assert approval is not None
+    if approval is not None:
+        assert approval['version']=='v22' and approval['status']=='approved'
+        assert approval['base']==BASE and approval['review_head']=='df751a9982317bb8e6863505bc2a49b1c6ac10fb'
+        assert approval['review_run_id']==47043631403 and approval['review_artifact_id']==15689137838
+        assert approval['authorization']=="ok：v22を正式採用し、main統合・公開・公開後QAを実行してください。"
     hpath=Path('index.html');cpath=Path('style.css');mpath=Path('layered-release-manifest.json')
     files=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(Path('assets').glob('*.webp'))
     before={str(p):digest(p) for p in files}
@@ -108,6 +117,16 @@ def main():
     hpath.write_text(h);cpath.write_text(css)
     assert all(digest(Path(p))==sha for p,sha in before.items() if p not in ('index.html','style.css'))
     m['v22_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'unchanged_webp_count':86,'village_explore_unchanged':True,'event_count':len(EVENTS),'calendar_timezone':'Asia/Tokyo (explicit +09:00 offsets)','social_image':art,'event_source':'approved v21 event cards; no new dates or locations'}
+    if approval is not None:
+        assert digest(hpath)==approval['review_index_sha256']
+        assert digest(cpath)==approval['review_css_sha256']
+        assert digest(Path(ART))==approval['review_ogp_sha256']
+        assert hashlib.sha256((json.dumps(m,ensure_ascii=False,indent=2)+'\n').encode('utf-8')).hexdigest()==approval['review_manifest_sha256']
+        release_sums=''.join(f'{digest(p)}  {p}\n' for p in files+[Path(ART)]).encode()
+        assert hashlib.sha256(release_sums).hexdigest()==approval['release_without_manifest_sha256']
+        m['v22_review']['status']='approved'
+        m['v22_review']['adoption']=approval
+        print('V22_APPROVED_RELEASE_MATCH: exact 92 reviewed files; manifest approval metadata only')
     mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V22_REVIEW',json.dumps(m['v22_review']))
 if __name__=='__main__':main()

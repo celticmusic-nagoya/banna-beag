@@ -1,0 +1,17 @@
+{
+  "version": "v22",
+  "status": "approved",
+  "base": "004a622484f72211c87f95277169bfacb42d6242",
+  "review_head": "df751a9982317bb8e6863505bc2a49b1c6ac10fb",
+  "review_run_id": 47043631403,
+  "review_artifact_id": 15689137838,
+  "review_zip_sha256": "3c3e65aab0e29d32b1dbb05f24133de908d3cf60a0c43a54d5e5b46d92bd8b7f",
+  "review_manifest_sha256": "8ac6ca5f3532be6b76a39691b070d2d27b8acbf0481a8dad2ed13df4c592e00f",
+  "review_sha256sums_sha256": "1471a9d7dd26d9d1931bcd82b87d86e8bcae00201bf30756efd80ce949786e7b",
+  "release_without_manifest_sha256": "0a42b839af5fe1327e9e5ae0039bd4a16c853ecc97e602948122ee997c760b44",
+  "review_index_sha256": "52e34ad1c733c2d81c08b4e6f5b0ecbe2920606acc923594f642025308ddec40",
+  "review_css_sha256": "7d3a4eea4e7594e917704c1c18e3445f2f1c29000b27fa6417374430197c3ffa",
+  "review_ogp_sha256": "95092bb145751ad1d3962c24aa53b33dab98b81ffba2867ef3169600c59231e2",
+  "authorization": "ok：v22を正式採用し、main統合・公開・公開後QAを実行してください。",
+  "scope": "Exact reviewed v22 calendar, OGP and structured metadata; 86 unchanged WebPs; no new event facts"
+}
