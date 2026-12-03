@@ -1,0 +1,16 @@
+{
+  "version": "v20",
+  "status": "approved",
+  "base": "2b57d1d5006860d7bfce279081bc1b6cf06beece",
+  "review_head": "e7b082d3502a38451e73d47ee5c959119f9ecbb3",
+  "review_run_id": 47019249847,
+  "review_artifact_id": 15679215046,
+  "review_zip_sha256": "f69cd7977ada95025ff5102e6b56c75733eea58d2d9d7012b082bfa29e0e8b6e",
+  "review_manifest_sha256": "707dfe031ff71eaf3530a6cdd6d4499ea3ebe4dc6d8da58601a13661344df6fb",
+  "review_sha256sums_sha256": "8cc367079fee3771ec2a34d0def8d9beaa22f750b6d762800ae84e18cb294d6b",
+  "release_without_manifest_sha256": "7fe903a96da164ddf9dd6ed8e06cf0aca23c31f248c896ef912141b8b77fb8d5",
+  "review_index_sha256": "a8d65a0a3388d009ade02883efb9b7321658e514f8d11cba1ec025cb6c1710bc",
+  "review_css_sha256": "7517e70acc748460fff40c0b57d0b804efa805ef4d455fbe84fb81b576255c81",
+  "authorization": "ok：v20を正式採用し、main統合・公開・公開後QAを実行してください。",
+  "scope": "Exact v20 reviewed HTML/CSS and all 86 unchanged WebPs; Android real-device QA and mobile selection observation outstanding"
+}

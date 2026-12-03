@@ -217,6 +217,8 @@ jobs:
           if-no-files-found: warn
       - name: Prepare v19 mobile interaction candidate
         run: python3 scripts/review_v19_mobile.py
+      - name: Prepare exact director-approved v20 desktop hover and portrait flock
+        run: python3 scripts/review_v20_hover_flock.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -375,8 +377,8 @@ jobs:
                   assert.equal(await tip.locator('h2').innerText(),(await spot.getAttribute('aria-label')).replace('の解説',''));
                   assert.equal(await page.locator('.village-spot[aria-pressed="true"]').count(),1);
                   assert(await tip.evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1}));
-                  await page.mouse.move(1,1);await page.waitForTimeout(310);assert(await tip.isVisible());
-                  await page.keyboard.press('Escape');await tip.waitFor({state:'hidden'});
+                  await page.mouse.move(1,1);await page.waitForTimeout(310);
+                  if(width>760){await tip.waitFor({state:'hidden'});}else{assert(await tip.isVisible());await page.keyboard.press('Escape');await tip.waitFor({state:'hidden'});}
                 }
                 await spots.first().focus();await page.keyboard.press('Enter');assert(await tip.isVisible());
                 await page.locator('.village-close').click();assert(!(await tip.isVisible()));
@@ -384,6 +386,31 @@ jobs:
                 await page.keyboard.press('Escape');
               }
               if(width===1440){
+                const hoverPage=await browser.newPage({viewport:{width:1440,height:1000},reducedMotion:'no-preference'});
+                await hoverPage.goto('http://localhost:8765/');
+                await hoverPage.locator('.layered-village').scrollIntoViewIfNeeded();
+                assert(await hoverPage.locator('.village-spot span').evaluateAll(ns=>ns.every(n=>Number(getComputedStyle(n).opacity)===0)));
+                const hoverKeys=['whistle','flute','harp','fiddle','bodhran','dancer','accordion','concertina','bouzouki','clap','stout'];
+                for(const key of hoverKeys){
+                  const point=await hoverPage.evaluate(key=>{
+                    const z=document.querySelector('[data-hover-zone="'+key+'"]'),r=z.getBoundingClientRect(),s=document.querySelector('[data-village="'+key+'"]').getBoundingClientRect();
+                    for(let y=Math.max(1,r.top+4);y<Math.min(innerHeight-1,r.bottom-3);y+=4)
+                      for(let x=Math.max(1,r.left+4);x<Math.min(innerWidth-1,r.right-3);x+=4){
+                        if(Math.hypot(x-(s.left+s.width/2),y-(s.top+s.height/2))<30)continue;
+                        if(document.elementFromPoint(x,y)===z)return {x,y};
+                      }
+                    return null;
+                  },key);
+                  assert(point,'Visible silhouette away from pin: '+key);
+                  await hoverPage.mouse.move(point.x,point.y);
+                  await hoverPage.waitForFunction(k=>{const i=document.querySelector('[data-character="'+k+'"]');return i.getAttribute('src')===i.dataset.motion&&i.complete&&i.naturalWidth>0},key);
+                  assert.equal(await hoverPage.locator('[data-village="'+key+'"]').getAttribute('aria-pressed'),'true');
+                  await hoverPage.mouse.move(1,1);
+                  await hoverPage.locator('#village-tooltip').waitFor({state:'hidden'});
+                }
+                await hoverPage.waitForFunction(()=>document.querySelector('.layered-village').dataset.sessionComplete==='true');
+                await hoverPage.screenshot({path:'screenshots/v20-desktop-hover-session.png'});
+                await hoverPage.close();
                 const motionPage=await browser.newPage({viewport:{width:1440,height:768},reducedMotion:'no-preference'});
                 const requested=[];
                 motionPage.on('request',r=>{if(r.url().includes('/assets/village-character-'))requested.push(r.url())});
@@ -805,27 +832,24 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp > SHA256SUMS.txt
-      - name: Enforce exact director-approved v19 release
+      - name: Enforce exact director-approved v20 release
         run: |
           python3 - <<'PY'
           import json,hashlib
           from pathlib import Path
-          p=Path('scripts/v19_adoption.json')
-          if not p.exists():
-              import os
-              assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
-          else:
-              a=json.loads(p.read_text())
-              r=Path('release')
-              m=json.loads((r/'layered-release-manifest.json').read_text())
-              assert m['v19_mobile_review']['status']=='approved'
-              lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
-              assert len(lines)==92
-              content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
-              assert len(content.splitlines())==91
-              assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256'], 'Release files differ from approved review'
-              assert m['v19_mobile_review']['adoption']['review_head']==a['review_head']
-              print('V19_APPROVED_RELEASE_MATCH: all 91 non-manifest files exact; manifest approval metadata only')
+          a=json.loads(Path('scripts/v20_adoption.json').read_text())
+          r=Path('release')
+          m=json.loads((r/'layered-release-manifest.json').read_text())
+          assert m['v19_mobile_review']['status']=='approved'
+          v=m['v20_review']
+          assert v['status']=='approved' and v['adoption']==a
+          assert v['unchanged_webp_count']==86
+          lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
+          assert len(lines)==92
+          content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
+          assert len(content.splitlines())==91
+          assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256']
+          print('V20_APPROVED_RELEASE_MATCH: all 91 non-manifest files exact')
           PY
       - name: Verify release integrity
         run: |
