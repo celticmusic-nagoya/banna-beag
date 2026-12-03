@@ -1,0 +1,17 @@
+{
+  "version": "v23",
+  "status": "approved",
+  "base": "b7a487dca776e02440aba0874cd281f25c903a33",
+  "review_head": "1fb8d583746457128fc661889cc08c210ca94004",
+  "review_run_id": 47134321085,
+  "review_artifact_id": 15738377100,
+  "review_zip_sha256": "d52c54735568c6b69f0c3904eee65f431eccd21f73f7edfcdbf2770aacc0d892",
+  "review_manifest_sha256": "ceddcc9d1a554edb286a89c849a95a1e6323ed394cbe981d868ee00966fcf86a",
+  "review_sha256sums_sha256": "7c8290e6864841256df1010abe7d0a085f02912b39c98b0209679b2289119870",
+  "release_without_manifest_sha256": "254df38813975e9d0d2fe38089495d2dfcf2171fdc3bf7b4f4e9210e127592b3",
+  "review_index_sha256": "be5972e73bb61fc210159e2d6c57f0412d7df5975086b43d4dd944958526f435",
+  "review_css_sha256": "e0fe28a272967e28b9f7c9526fc433bcf2cb5049cc8361adf711809a47345ae4",
+  "review_ogp_sha256": "95092bb145751ad1d3962c24aa53b33dab98b81ffba2867ef3169600c59231e2",
+  "authorization": "ok",
+  "scope": "Exact revised v23 approved by director: website and SNS first, LINE optional, discreet inquiry note; no dedicated organizer card; prior approval comment 7382674540"
+}
