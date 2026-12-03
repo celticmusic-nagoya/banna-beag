@@ -21,6 +21,12 @@ STYLE='''
 #events .event-feature h3{font-size:clamp(1.35rem,2.65vw,2.4rem);max-width:none;line-height:1.28;text-wrap:balance;overflow-wrap:normal;letter-spacing:0}
 #events .event-feature h3 .event-title-part{display:block}
 #events .event-venue{line-break:strict;overflow-wrap:break-word}
+#events .market-city{display:inline-block;white-space:nowrap}
+@media(max-width:360px){
+ #events .market-city{display:block}
+ #events .market-event .market-post summary{font-size:.9rem}
+ #events .market-event>a{font-size:.9rem}
+}
 @media(min-width:1001px){
  .village-adopted #events .market-event{display:grid;grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);column-gap:clamp(1.6rem,4vw,3.5rem);align-items:start}
  #events .market-event .eyebrow,#events .market-event h3{grid-column:1/-1;grid-row:auto}
@@ -53,6 +59,9 @@ def main():
         h=h.replace(old,repl,1)
     one('<h3>第5回 つくりてのサーカス<span class="market-title-sub">クリスマスマーケット</span></h3>','<h3><span class="market-title-edition">第５回</span> <span class="market-title-name">つくりてのサーカス</span><span class="market-title-sub">クリスマスマーケット</span></h3>')
     one('<p><time datetime="2026-12-06">','<p class="market-info"><time datetime="2026-12-06">')
+    one('はるひ夢の森公園（愛知県清須市）</span>','はるひ夢の森公園<span class="market-city">（愛知県清須市）</span></span>')
+    one('<summary>主催者のInstagram投稿を表示</summary>','<summary>Instagram投稿を見る</summary>')
+    one('イベント詳細（主催者Instagram） ↗','イベント詳細（Instagram） ↗')
     one('<p>クリスマスマーケットの開場から、会場のBGMとしてアイリッシュ音楽を生演奏します。決まったステージ時刻はなく、開催中に随時演奏する予定です。お買い物やお食事とともに、音楽をお楽しみください。</p>','<p class="market-copy">クリスマスマーケットの開場から、会場でアイリッシュ音楽を生演奏します。決まったステージ時刻はなく、開催時間中に随時演奏予定です。お買い物やお食事の合間に、音楽もお楽しみください。</p>')
     one('<h3>MEIEKI CHRISTMAS RELAXIN’ NIGHT &amp; LIGHT</h3>','<h3 lang="en"><span class="event-title-part">MEIEKI CHRISTMAS</span> <span class="event-title-part">RELAXIN’ NIGHT &amp; LIGHT</span></h3>')
     assert re.search(r'<section class="village-intro".*?</section>',h,re.S)[0]==old_scene

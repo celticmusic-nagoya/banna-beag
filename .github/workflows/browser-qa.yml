@@ -273,6 +273,14 @@ jobs:
               assert.equal(await market.locator('.instagram-media').count(),0);
               assert.equal(await market.locator('iframe').count(),0);
               assert.equal(await market.locator('.market-title-edition').innerText(),'第５回');
+              assert.equal(await market.locator('.market-city').innerText(),'（愛知県清須市）');
+              assert(await market.locator('.market-city').evaluate(e=>getComputedStyle(e).whiteSpace==='nowrap'&&e.getBoundingClientRect().width<=e.parentElement.clientWidth+1));
+              if(width<=360){
+                assert.equal(await market.locator('.market-city').evaluate(e=>getComputedStyle(e).display),'block');
+                for(const sel of ['.market-post summary','a']){
+                  assert(await market.locator(sel).evaluate(e=>{const range=document.createRange();range.selectNodeContents(e);return new Set([...range.getClientRects()].filter(r=>r.width>0).map(r=>Math.round(r.top))).size<=1}),'Narrow event action must not wrap');
+                }
+              }
               assert(await market.locator('h3').evaluate(e=>{const s=getComputedStyle(e);return s.fontFamily.includes('Yu Mincho')&&s.fontVariantNumeric.includes('lining-nums')&&e.scrollWidth<=e.clientWidth+1}),'Japanese heading font and width');
               assert(await market.locator('.market-title-edition').evaluate(e=>getComputedStyle(e).whiteSpace==='nowrap'));
               assert(await market.locator('.market-title-name').evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1}));

@@ -5,3 +5,7 @@ Baseline v20 2ee40bbcebfd22998825f45e3f600a7b2b104fca. Director reported low/bas
 ## Regression repair
 
 Initial QA 47033177423 failed at immediate visibility assertion after closing fairy tooltip, as in v20 main attempt 1. Candidate keeps the village section markup and art unchanged, but changes controller: explicit mouse dismissal inhibits both marker and silhouette pointerenter until genuine coordinate movement, then restores hover. Added deterministic synthetic stationary boundary events and real movement recovery check without weakening existing assertions. Cause hypothesis is hit-test changes when close button is removed; exact cause not yet independently proven. No v20 source/publication change.
+
+## Narrow-width visual refinement
+
+Run 47033864627: browser regression, exact v20 baseline, release checksums and Lighthouse passed. Artifact 15685640954 actual 320px capture showed lonely final 市） and 表示 fragments. Group city as an unbroken inline span, deliberately break before it at <=360px, shorten Instagram disclosure/link labels, verify narrow action lines. No additional scene or asset changes. Re-run all gates on new head before adoption.
