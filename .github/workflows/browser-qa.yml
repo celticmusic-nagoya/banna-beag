@@ -682,9 +682,16 @@ jobs:
                 await movingPage.keyboard.press('Enter');
                 assert.equal(await movingPage.locator('#village-tooltip h2').innerText(),'レプラコーン');
                 assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationPlayState),'paused');
+                const closeRect=await movingPage.locator('.village-close').boundingBox();
                 await movingPage.locator('.village-close').click();
                 assert.equal(await moving.evaluate(e=>getComputedStyle(e).animationPlayState),'running');
                 assert.equal(await movingPage.locator('#village-tooltip').isVisible(),false);
+                // Reproduce a boundary event as the close button disappears over artwork.
+                const stillPoint={pointerType:'mouse',clientX:closeRect.x+closeRect.width/2,clientY:closeRect.y+closeRect.height/2};
+                await movingPage.locator('[data-hover-zone="fiddle"]').dispatchEvent('pointerenter',stillPoint);
+                await movingPage.locator('[data-village="harp"]').dispatchEvent('pointerenter',stillPoint);
+                assert.equal(await movingPage.locator('#village-tooltip').isVisible(),false,'Stationary pointer must not reopen a dismissed tooltip');
+                assert.equal(await movingPage.locator('.village-spot[aria-pressed="true"]').count(),0);
                 const route=await moving.evaluate(e=>[0,1,2,3,4].map(i=>[e.style.getPropertyValue('--fx'+i),e.style.getPropertyValue('--fy'+i)]));
                 assert(new Set(route.map(p=>p[0])).size>=3&&new Set(route.map(p=>p[1])).size>=3);
                 assert(['wall','table','courtyard'].includes(await moving.getAttribute('data-encounter')));
@@ -696,6 +703,11 @@ jobs:
                 await moving.evaluate(e=>e.getAnimations()[0].finish());
                 await moving.waitFor({state:'hidden'});
                 await movingPage.waitForFunction(()=>Number(getComputedStyle(document.querySelector('.village-fairy img')).opacity)<.85);
+                await movingPage.mouse.move(1,1);
+                await movingPage.locator('[data-village="bouzouki"] span').hover();
+                await movingPage.locator('#village-tooltip').waitFor({state:'visible'});
+                assert.equal(await movingPage.locator('[data-village="bouzouki"]').getAttribute('aria-pressed'),'true','Real pointer movement must restore normal hover');
+                console.log('V21_DESKTOP_DISMISSAL_REGRESSION_PASS');
                 await movingPage.close();
                 const touchFairy=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,reducedMotion:'no-preference'});
                 await touchFairy.clock.install();await touchFairy.goto('http://localhost:8765/');
@@ -859,7 +871,7 @@ jobs:
           m=json.loads(Path('release/layered-release-manifest.json').read_text())
           assert m['v20_review']['status']=='approved'
           assert m['v21_review']['status']=='review' and m['v21_review']['unchanged_webp_count']==86
-          assert m['v21_review']['village_html_unchanged']
+          assert m['v21_review']['village_html_unchanged'] and m['v21_review']['desktop_dismissal_guard']
           print('V21_REVIEW_ONLY: no publish without exact adoption')
           PY
       - name: Verify release integrity

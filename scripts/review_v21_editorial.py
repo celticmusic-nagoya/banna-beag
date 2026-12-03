@@ -56,11 +56,28 @@ def main():
     one('<p>クリスマスマーケットの開場から、会場のBGMとしてアイリッシュ音楽を生演奏します。決まったステージ時刻はなく、開催中に随時演奏する予定です。お買い物やお食事とともに、音楽をお楽しみください。</p>','<p class="market-copy">クリスマスマーケットの開場から、会場でアイリッシュ音楽を生演奏します。決まったステージ時刻はなく、開催時間中に随時演奏予定です。お買い物やお食事の合間に、音楽もお楽しみください。</p>')
     one('<h3>MEIEKI CHRISTMAS RELAXIN’ NIGHT &amp; LIGHT</h3>','<h3 lang="en"><span class="event-title-part">MEIEKI CHRISTMAS</span> <span class="event-title-part">RELAXIN’ NIGHT &amp; LIGHT</span></h3>')
     assert re.search(r'<section class="village-intro".*?</section>',h,re.S)[0]==old_scene
+    # Explicit dismissal must not be undone by hit-test changes beneath the
+    # stationary mouse when the close button disappears. Resume on real motion.
+    one('let current=null,last=null,pinned=false,timer;','let current=null,last=null,pinned=false,timer,desktopDismissPoint=null;')
+    one("if(b.dataset.village!=='fairy'&&(e.pointerType==='mouse'||e.pointerType==='pen')","if(!desktopDismissPoint&&b.dataset.village!=='fairy'&&(e.pointerType==='mouse'||e.pointerType==='pen')")
+    one("if(mobile.matches||!['mouse','pen'].includes(e.pointerType))return;","if(mobile.matches||desktopDismissPoint||!['mouse','pen'].includes(e.pointerType))return;")
+    one("closeButton.addEventListener('click',()=>close(true));","closeButton.addEventListener('click',e=>{if(!mobile.matches&&e.detail>0)desktopDismissPoint={x:e.clientX,y:e.clientY};close(true)});")
+    one('// v19: native one-finger exploration',"""document.addEventListener('pointermove',e=>{
+ if(mobile.matches||!desktopDismissPoint||!['mouse','pen'].includes(e.pointerType))return;
+ if(Math.hypot(e.clientX-desktopDismissPoint.x,e.clientY-desktopDismissPoint.y)<2)return;
+ desktopDismissPoint=null;
+ const hit=document.elementFromPoint(e.clientX,e.clientY);
+ const zone=hit?.closest('[data-hover-zone]'),marker=hit?.closest('.village-spot');
+ const b=zone?buttons.find(b=>b.dataset.village===zone.dataset.hoverZone):marker;
+ if(b&&scene.contains(b)&&b.dataset.village!=='fairy'&&(current!==b.dataset.village||panel.hidden))show(b,false);
+},true);
+mobile.addEventListener('change',()=>{desktopDismissPoint=null});
+ // v19: native one-finger exploration""")
     css+=STYLE
     h,n=re.subn(r'(<style data-release-css>).*?(</style>)',lambda a:a[1]+css+a[2],h,count=1,flags=re.S);assert n==1
     hpath.write_text(h);cpath.write_text(css)
     assert all(digest(Path(p))==sha for p,sha in before.items() if p not in ('index.html','style.css'))
-    m['v21_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'scope':'editorial typography and event layout only','unchanged_webp_count':86,'village_html_unchanged':True,'event_facts_unchanged':True}
+    m['v21_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'scope':'editorial typography and event layout; suppress stationary desktop hover after explicit tooltip dismissal','unchanged_webp_count':86,'village_html_unchanged':True,'desktop_dismissal_guard':True,'event_facts_unchanged':True}
     mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V21_EDITORIAL_REVIEW',json.dumps(m['v21_review']))
 if __name__=='__main__':main()
