@@ -1,0 +1,66 @@
+"""v21 editorial refinement after exact v20 reproduction; no asset or scene changes."""
+import hashlib,json,os,re
+from pathlib import Path
+BASE='2ee40bbcebfd22998825f45e3f600a7b2b104fca'
+BASE_DIGEST='7fe903a96da164ddf9dd6ed8e06cf0aca23c31f248c896ef912141b8b77fb8d5'
+STYLE='''
+/* v21: Japanese headings use Japanese Mincho first, not Georgia old-style digits. */
+#events .market-event h3,#join h2,#join .community-invite h3,#session .columns h3{
+ font-family:"Yu Mincho","Hiragino Mincho ProN","Noto Serif CJK JP","Noto Serif JP","MS PMincho",serif;
+ font-variant-numeric:lining-nums;letter-spacing:.015em;line-break:strict;word-break:normal;
+}
+#join .community-name-en{font-family:Georgia,serif;letter-spacing:normal}
+#events .market-event h3{font-size:clamp(1.35rem,3.15vw,2.8rem);line-height:1.45;letter-spacing:.035em;overflow-wrap:normal}
+#events .market-title-edition{white-space:nowrap}
+#events .market-title-name{display:inline-block;max-width:100%;overflow-wrap:normal;word-break:normal}
+#events .market-title-sub{font-size:.73em;margin-top:.3em;line-height:1.5}
+#events .market-event .market-info{padding:1rem 0 0}
+#events .market-event .market-copy{max-width:42em;margin:1rem 0 0;line-height:1.85;line-break:strict;overflow-wrap:break-word;text-wrap:pretty}
+#events .market-event .market-post{margin:.65rem 0 0}
+#events .market-event>a{margin-top:.35rem}
+#events .event-feature h3{font-size:clamp(1.35rem,2.65vw,2.4rem);max-width:none;line-height:1.28;text-wrap:balance;overflow-wrap:normal;letter-spacing:0}
+#events .event-feature h3 .event-title-part{display:block}
+#events .event-venue{line-break:strict;overflow-wrap:break-word}
+@media(min-width:1001px){
+ .village-adopted #events .market-event{display:grid;grid-template-columns:minmax(0,.83fr) minmax(0,1.17fr);column-gap:clamp(1.6rem,4vw,3.5rem);align-items:start}
+ #events .market-event .eyebrow,#events .market-event h3{grid-column:1/-1;grid-row:auto}
+ #events .market-event h3{margin-bottom:0;padding-bottom:1.1rem;border-bottom:1px dashed #71866a}
+ #events .market-event .market-info{grid-column:1;grid-row:3/6;border-top:0;padding:1.35rem 0 0}
+ #events .market-event .market-copy{grid-column:2;grid-row:3;margin:1.15rem 0 0}
+ #events .market-event .market-post{grid-column:2;grid-row:4}
+ #events .market-event>a{grid-column:2;grid-row:5;justify-self:start}
+}
+@media(max-width:480px){
+ #events .market-event h3{font-size:clamp(1.25rem,5.35vw,1.55rem);letter-spacing:0}
+ #events .market-title-sub{font-size:.76em;letter-spacing:0}
+ #events .event-feature h3{font-size:clamp(1.3rem,5vw,1.55rem)}
+}
+'''
+def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def main():
+    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request','v21 candidate requires adoption before publishing'
+    hpath=Path('index.html');cpath=Path('style.css');mpath=Path('layered-release-manifest.json')
+    files=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(Path('assets').glob('*.webp'))
+    before={str(p):digest(p) for p in files}
+    assert len(before)==91
+    assert hashlib.sha256(''.join(f'{sha}  {name}\n' for name,sha in before.items()).encode()).hexdigest()==BASE_DIGEST
+    m=json.loads(mpath.read_text());assert m['v20_review']['status']=='approved'
+    h=hpath.read_text();css=cpath.read_text()
+    old_scene=re.search(r'<section class="village-intro".*?</section>',h,re.S)[0]
+    def one(old,repl):
+        nonlocal h
+        assert h.count(old)==1,old
+        h=h.replace(old,repl,1)
+    one('<h3>第5回 つくりてのサーカス<span class="market-title-sub">クリスマスマーケット</span></h3>','<h3><span class="market-title-edition">第５回</span> <span class="market-title-name">つくりてのサーカス</span><span class="market-title-sub">クリスマスマーケット</span></h3>')
+    one('<p><time datetime="2026-12-06">','<p class="market-info"><time datetime="2026-12-06">')
+    one('<p>クリスマスマーケットの開場から、会場のBGMとしてアイリッシュ音楽を生演奏します。決まったステージ時刻はなく、開催中に随時演奏する予定です。お買い物やお食事とともに、音楽をお楽しみください。</p>','<p class="market-copy">クリスマスマーケットの開場から、会場でアイリッシュ音楽を生演奏します。決まったステージ時刻はなく、開催時間中に随時演奏予定です。お買い物やお食事の合間に、音楽もお楽しみください。</p>')
+    one('<h3>MEIEKI CHRISTMAS RELAXIN’ NIGHT &amp; LIGHT</h3>','<h3 lang="en"><span class="event-title-part">MEIEKI CHRISTMAS</span> <span class="event-title-part">RELAXIN’ NIGHT &amp; LIGHT</span></h3>')
+    assert re.search(r'<section class="village-intro".*?</section>',h,re.S)[0]==old_scene
+    css+=STYLE
+    h,n=re.subn(r'(<style data-release-css>).*?(</style>)',lambda a:a[1]+css+a[2],h,count=1,flags=re.S);assert n==1
+    hpath.write_text(h);cpath.write_text(css)
+    assert all(digest(Path(p))==sha for p,sha in before.items() if p not in ('index.html','style.css'))
+    m['v21_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'scope':'editorial typography and event layout only','unchanged_webp_count':86,'village_html_unchanged':True,'event_facts_unchanged':True}
+    mpath.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+    print('V21_EDITORIAL_REVIEW',json.dumps(m['v21_review']))
+if __name__=='__main__':main()

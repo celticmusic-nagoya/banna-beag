@@ -219,6 +219,8 @@ jobs:
         run: python3 scripts/review_v19_mobile.py
       - name: Prepare exact director-approved v20 desktop hover and portrait flock
         run: python3 scripts/review_v20_hover_flock.py
+      - name: Prepare v21 editorial typography candidate
+        run: python3 scripts/review_v21_editorial.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -264,12 +266,20 @@ jobs:
               assert.equal(await market.count(),1);
               assert.equal(await market.locator('time').getAttribute('datetime'),'2026-12-06');
               assert.match(await market.locator('.market-hours').textContent(),/10:30〜15:30/);
-              assert.match(await market.textContent(),/会場のBGMとしてアイリッシュ音楽を生演奏/);
-              assert.match(await market.textContent(),/決まったステージ時刻はなく、開催中に随時演奏/);
+              assert.match(await market.textContent(),/会場でアイリッシュ音楽を生演奏/);
+              assert.match(await market.textContent(),/決まったステージ時刻はなく、開催時間中に随時演奏予定/);
               assert.match(await market.locator('.event-venue').textContent(),/はるひ夢の森公園/);
               assert.equal(await market.locator('a').getAttribute('href'),'https://www.instagram.com/p/DgRKsG5k-6G/');
               assert.equal(await market.locator('.instagram-media').count(),0);
               assert.equal(await market.locator('iframe').count(),0);
+              assert.equal(await market.locator('.market-title-edition').innerText(),'第５回');
+              assert(await market.locator('h3').evaluate(e=>{const s=getComputedStyle(e);return s.fontFamily.includes('Yu Mincho')&&s.fontVariantNumeric.includes('lining-nums')&&e.scrollWidth<=e.clientWidth+1}),'Japanese heading font and width');
+              assert(await market.locator('.market-title-edition').evaluate(e=>getComputedStyle(e).whiteSpace==='nowrap'));
+              assert(await market.locator('.market-title-name').evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return r.left>=p.left-1&&r.right<=p.right+1}));
+              assert.equal(await market.evaluate(e=>getComputedStyle(e).display),width>=1001?'grid':'block');
+              assert(await market.evaluate(e=>{const r=e.getBoundingClientRect();return [...e.querySelectorAll('h3,.market-info,.market-copy,summary,a')].every(n=>{const b=n.getBoundingClientRect();return b.left>=r.left-1&&b.right<=r.right+1})}),'Event card content within bounds');
+              assert.equal(await page.locator('#events .event-feature h3').getAttribute('lang'),'en');
+              assert(await page.locator('#events .event-feature h3').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
               assert(await market.evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('#events .event-feature').getBoundingClientRect().top+1));
               assert.equal(await page.locator('.festival-pass a').count(),3);
               assert.equal(await page.locator('.irish-details,.village-index').count(),0);
@@ -763,6 +773,14 @@ jobs:
               assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
               assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),/CURRAGH IRISH PUB.*水彩調/);
               if(width<=760)assert.match(await page.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);
+              if([320,390,1024,1440].includes(width)){
+                await market.scrollIntoViewIfNeeded();
+                await market.screenshot({path:'screenshots/v21-market-'+width+'.png'});
+                await page.locator('#events .event-feature').scrollIntoViewIfNeeded();
+                await page.locator('#events .event-feature').screenshot({path:'screenshots/v21-meieki-'+width+'.png'});
+                await page.locator('#gallery').scrollIntoViewIfNeeded();
+                await page.locator('#gallery').screenshot({path:'screenshots/v21-gallery-'+width+'.png'});
+              }
               const frames=await page.locator('#gallery .gallery figure').evaluateAll(items=>items.map(i=>({top:i.getBoundingClientRect().top,margin:getComputedStyle(i).marginTop,fit:getComputedStyle(i.querySelector('img')).objectFit})));
               assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
               if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
@@ -832,24 +850,17 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp > SHA256SUMS.txt
-      - name: Enforce exact director-approved v20 release
+      - name: Enforce unapproved v21 review boundary
         run: |
           python3 - <<'PY'
-          import json,hashlib
+          import json,os
           from pathlib import Path
-          a=json.loads(Path('scripts/v20_adoption.json').read_text())
-          r=Path('release')
-          m=json.loads((r/'layered-release-manifest.json').read_text())
-          assert m['v19_mobile_review']['status']=='approved'
-          v=m['v20_review']
-          assert v['status']=='approved' and v['adoption']==a
-          assert v['unchanged_webp_count']==86
-          lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
-          assert len(lines)==92
-          content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
-          assert len(content.splitlines())==91
-          assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256']
-          print('V20_APPROVED_RELEASE_MATCH: all 91 non-manifest files exact')
+          assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
+          m=json.loads(Path('release/layered-release-manifest.json').read_text())
+          assert m['v20_review']['status']=='approved'
+          assert m['v21_review']['status']=='review' and m['v21_review']['unchanged_webp_count']==86
+          assert m['v21_review']['village_html_unchanged']
+          print('V21_REVIEW_ONLY: no publish without exact adoption')
           PY
       - name: Verify release integrity
         run: |
