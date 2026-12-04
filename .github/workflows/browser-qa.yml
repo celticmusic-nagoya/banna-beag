@@ -227,7 +227,7 @@ jobs:
         run: python3 scripts/review_v23_join_contact.py
       - name: Prepare exact director-approved v24 release
         run: python3 scripts/review_v24_gallery.py
-      - name: Prepare v25 exact responsive image review candidate
+      - name: Prepare exact director-approved v25 release
         run: python3 scripts/review_v25_activity_image.py
       - name: Verify approved photo assets
         run: |
@@ -934,17 +934,17 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp assets/og-banna-beag-v22.jpg > SHA256SUMS.txt
-      - name: Enforce unapproved v25 review boundary
+      - name: Enforce exact director-approved v25 release
         run: |
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path
-          assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
+          approval=json.loads(Path('scripts/v25_adoption.json').read_text())
           r=Path('release')
           m=json.loads((r/'layered-release-manifest.json').read_text())
           assert m['v24_review']['status']=='approved'
           v=m['v25_review']
-          assert v['status']=='review' and v['unchanged_webp_count']==86 and v['new_webp_count']==1
+          assert v['status']=='approved' and v['adoption']==approval and v['unchanged_webp_count']==86 and v['new_webp_count']==1
           lines=(r/'SHA256SUMS.txt').read_text().splitlines()
           assert len(lines)==94
           # Reconstruct the exact v24 non-manifest digest from this release,
@@ -960,7 +960,11 @@ jobs:
           assert hashlib.sha256(''.join(old).encode()).hexdigest()==a['release_without_manifest_sha256']
           assert hashlib.sha256((r/'assets/hero-session-mobile-v25-720.webp').read_bytes()).hexdigest()==v['derivative_sha256']
           assert hashlib.sha256((r/'assets/hero-session-mobile.webp').read_bytes()).hexdigest()==v['source_sha256']
-          print('V25_REVIEW_ONLY: all original assets protected; no publication without explicit adoption')
+          content=''.join(line+'\n' for line in lines if not line.endswith('  layered-release-manifest.json'))
+          assert len(content.splitlines())==93
+          assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
+          assert v['derivative_sha256']==approval['review_derivative_sha256']
+          print('V25_APPROVED_RELEASE_MATCH: all 93 non-manifest files exact; original assets protected')
           PY
       - name: Verify release integrity
         run: |

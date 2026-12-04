@@ -1,0 +1,18 @@
+{
+  "version": "v25",
+  "status": "approved",
+  "base": "613fcf2ff9b7c8b886f3c23e420c92e189d948a0",
+  "review_head": "d82828f960005156f27324f0929d0ec83c78f61c",
+  "review_run_id": 47343347757,
+  "review_artifact_id": 15846288644,
+  "review_zip_sha256": "85003bbae9a790e72657242eb134be75294d52cc539ed78ad75c3b5731c6851b",
+  "review_manifest_sha256": "4c85afe13b48312d29cdeae828200b87dce20ba5ab050ed0562fdb8135084f82",
+  "review_sha256sums_sha256": "87f7b51ccb5aa1c06718bf66c7b8586ac60e012650a4bdfb3e04eadf7bf79523",
+  "release_without_manifest_sha256": "5584c4e3bcc0ba010b593b2f24a6deee50bf2fba72a8b46ff15028fd869f61ab",
+  "review_index_sha256": "842f2aa8480ef3676ea0cd91eb335d198f709681bbb7b9fcdceea65588a016fc",
+  "review_css_sha256": "b73941f9ce6e9bf812f8baf8e9ad656289e0737f13efa3bd2bee63e2258f9716",
+  "review_ogp_sha256": "95092bb145751ad1d3962c24aa53b33dab98b81ffba2867ef3169600c59231e2",
+  "review_derivative_sha256": "ecfb37e0c22f1e40a61cf1478ed179696df31a370b940f05883709d9fac1b491",
+  "authorization": "ok：v25を正式採用し、main統合・公開・公開後QAを実行してください。",
+  "scope": "Exact v25 responsive activity-image derivative and source selection; all existing assets and CSS preserved"
+}
