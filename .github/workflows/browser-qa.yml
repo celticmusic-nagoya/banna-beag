@@ -225,6 +225,8 @@ jobs:
         run: python3 scripts/review_v22_events_social.py
       - name: Prepare exact director-approved v23 release
         run: python3 scripts/review_v23_join_contact.py
+      - name: Prepare exact director-approved v24 release
+        run: python3 scripts/review_v24_gallery.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -809,7 +811,11 @@ jobs:
               assert(await outdoor.evaluate(i=>Math.abs(i.naturalWidth/i.naturalHeight-1600/902)<0.015&&getComputedStyle(i).objectFit==='contain'),'outdoor photo must retain original composition');
               assert.match(await outdoor.locator('..').locator('figcaption').innerText(),/マルシェでのひとこま/);
               assert.match(await outdoor.getAttribute('alt'),/マルシェ/);
-              assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes('330px'))),'gallery responsive sizes or dimensions missing');
+              assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every((i,k)=>Number(i.getAttribute('width'))>0&&Number(i.getAttribute('height'))>0&&i.sizes.includes(k===2?'455px':'330px')&&i.sizes.includes('518px'))),'gallery responsive sizes or dimensions missing');
+              assert(await page.locator('#gallery img').evaluateAll(imgs=>imgs.every(i=>{const r=i.getBoundingClientRect();return r.width>0&&r.height>0&&Math.abs(r.width/r.height-i.naturalWidth/i.naturalHeight)<.015&&getComputedStyle(i).objectFit==='contain'})),'v24 preserve native image ratios without empty bands or cropping');
+              assert.deepEqual(await page.locator('#gallery .gallery img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src'))),['assets/community.webp','assets/festival.webp','assets/outdoor-community.webp']);
+              assert(await page.locator('#gallery .gallery figure').evaluateAll(ns=>ns.every(n=>n.scrollWidth<=n.clientWidth+2)),'v24 figure overflow');
+              if(width>=701)assert(await page.locator('#gallery .gallery img').evaluateAll(imgs=>{const r=imgs.map(i=>i.getBoundingClientRect());return r[2].width>r[0].width&&Math.max(...r.map(x=>x.height))-Math.min(...r.map(x=>x.height))<10}),'v24 landscape card wider, image heights visually aligned');
               assert.match(await page.locator('#session .session-visual img').getAttribute('alt'),/CURRAGH IRISH PUB.*水彩調/);
               if(width<=760)assert.match(await page.locator('.village-poster img').evaluate(i=>i.currentSrc),/village-portrait-poster\.webp$/);
               if([320,390,1024,1440].includes(width)){
@@ -818,12 +824,16 @@ jobs:
                 await page.locator('#events .event-feature').scrollIntoViewIfNeeded();
                 await page.locator('#events .event-feature').screenshot({path:'screenshots/v21-meieki-'+width+'.png'});
                 await page.locator('#gallery').scrollIntoViewIfNeeded();
-                await page.locator('#gallery').screenshot({path:'screenshots/v21-gallery-'+width+'.png'});
+                await page.locator('#gallery').screenshot({path:'screenshots/v24-gallery-'+width+'.png'});
               }
               const frames=await page.locator('#gallery .gallery figure').evaluateAll(items=>items.map(i=>({top:i.getBoundingClientRect().top,margin:getComputedStyle(i).marginTop,fit:getComputedStyle(i.querySelector('img')).objectFit})));
               assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
               if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
               else assert(frames[0].top<frames[1].top&&frames[1].top<frames[2].top,'gallery mobile order regression');
+              const introPhrase=page.locator('#gallery .gallery-intro-phrase');
+              assert.equal(await introPhrase.innerText(),'ひとこま。');
+              assert(await introPhrase.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return getComputedStyle(e).whiteSpace==='nowrap'&&r.left>=p.left-1&&r.right<=p.right+1}),'v24 intro phrase must remain whole without overflow');
+              assert.equal(await introPhrase.locator('..').innerText(),'セッションやイベントでのひとこま。');
               assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
               assert.match(await page.locator('#session .session-visual figcaption').innerText(),/2024\.05\.07・セッション映像より/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
@@ -922,27 +932,25 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp assets/og-banna-beag-v22.jpg > SHA256SUMS.txt
-      - name: Enforce exact director-approved v23 release
+      - name: Enforce exact director-approved v24 release
         run: |
           python3 - <<'PY'
-          import json,hashlib
+          import hashlib,json
           from pathlib import Path
-          a=json.loads(Path('scripts/v23_adoption.json').read_text())
+          a=json.loads(Path('scripts/v24_adoption.json').read_text())
           r=Path('release')
           m=json.loads((r/'layered-release-manifest.json').read_text())
-          assert m['v22_review']['status']=='approved'
-          v=m['v23_review']
+          assert m['v23_review']['status']=='approved'
+          v=m['v24_review']
           assert v['status']=='approved' and v['adoption']==a
-          assert v['unchanged_webp_count']==86
-          assert v['village_html_unchanged'] and v['event_html_unchanged'] and v['social_image_unchanged']
-          assert v['line_optional'] and v['public_information_first'] and v['organizer_card_removed']
+          assert v['unchanged_webp_count']==86 and v['social_image_unchanged']
           lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
           assert len(lines)==93
           content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
           assert len(content.splitlines())==92
           assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256']
           assert hashlib.sha256((r/'assets/og-banna-beag-v22.jpg').read_bytes()).hexdigest()==a['review_ogp_sha256']==m['v22_review']['social_image']['sha256']
-          print('V23_APPROVED_RELEASE_MATCH: all 92 non-manifest files exact')
+          print('V24_APPROVED_RELEASE_MATCH: all 92 non-manifest files exact')
           PY
       - name: Verify release integrity
         run: |

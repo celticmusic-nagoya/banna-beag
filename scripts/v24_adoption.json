@@ -1,0 +1,17 @@
+{
+  "version": "v24",
+  "status": "approved",
+  "base": "15f794c1a6874d02ae51a73123e7e52db0c015ec",
+  "review_head": "8fac18676d379156438c26af9c75c3f3ad48894c",
+  "review_run_id": 47306451109,
+  "review_artifact_id": 15825993645,
+  "review_zip_sha256": "18031bb413642b71e5da909bce4b83292fc4692a5180429a1b5a0e4fadd1f1e6",
+  "review_manifest_sha256": "0cbd1d8f53a6266aeab026d760da959e050cb1f0a5828997eb89c72221a78dad",
+  "review_sha256sums_sha256": "3118fc8e72cae735f728c911a987230b719be57972413fbbeaa4067c6cb90a5e",
+  "release_without_manifest_sha256": "17e146c660f699731d795cf7c2d4cdc7c5c7c93e3ff702717335f7f1426fe895",
+  "review_index_sha256": "e0a953c3802d53613b486982900b882bf054a09c6a871e9588e0e1eef9726217",
+  "review_css_sha256": "b73941f9ce6e9bf812f8baf8e9ad656289e0737f13efa3bd2bee63e2258f9716",
+  "review_ogp_sha256": "95092bb145751ad1d3962c24aa53b33dab98b81ffba2867ef3169600c59231e2",
+  "authorization": "ok：v24を正式採用し、main統合・公開・公開後QAを実行してください。",
+  "scope": "Exact final v24 gallery aspect ratio, responsive sizes and Japanese phrase wrapping; no asset or other feature changes"
+}
