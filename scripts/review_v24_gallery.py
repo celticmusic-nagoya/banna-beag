@@ -19,7 +19,16 @@ STYLE='''
 '''
 def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def main():
-    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request','v24 requires explicit adoption'
+    event=os.environ.get('GITHUB_EVENT_NAME')
+    assert event=='pull_request' or (event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main')
+    approval_path=Path('scripts/v24_adoption.json')
+    approval=json.loads(approval_path.read_text()) if approval_path.is_file() else None
+    if event!='pull_request':assert approval is not None
+    if approval is not None:
+        assert approval['version']=='v24' and approval['status']=='approved'
+        assert approval['base']==BASE and approval['review_head']=='8fac18676d379156438c26af9c75c3f3ad48894c'
+        assert approval['review_run_id']==47306451109 and approval['review_artifact_id']==15825993645
+        assert approval['authorization']=="ok：v24を正式採用し、main統合・公開・公開後QAを実行してください。"
     hp,cp,mp=map(Path,('index.html','style.css','layered-release-manifest.json'))
     files=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(Path('assets').glob('*.webp'))+[Path('assets/og-banna-beag-v22.jpg')]
     before={str(p):digest(p) for p in files}
@@ -40,6 +49,16 @@ def main():
     hp.write_text(h);cp.write_text(css)
     assert all(digest(Path(p))==sha for p,sha in before.items() if p not in ('index.html','style.css'))
     m['v24_review']={'status':'review','base':BASE,'base_release_sha256':BASE_DIGEST,'unchanged_webp_count':86,'social_image_unchanged':True,'scope':'gallery native aspect ratios, responsive image sizing and narrow-width intro phrase wrapping; no asset, text, caption, order, event or interaction changes'}
+    if approval is not None:
+        assert digest(hp)==approval['review_index_sha256']
+        assert digest(cp)==approval['review_css_sha256']
+        assert digest(Path('assets/og-banna-beag-v22.jpg'))==approval['review_ogp_sha256']
+        assert hashlib.sha256((json.dumps(m,ensure_ascii=False,indent=2)+'\n').encode('utf-8')).hexdigest()==approval['review_manifest_sha256']
+        release_sums=''.join(f'{digest(p)}  {p}\n' for p in files).encode()
+        assert hashlib.sha256(release_sums).hexdigest()==approval['release_without_manifest_sha256']
+        m['v24_review']['status']='approved'
+        m['v24_review']['adoption']=approval
+        print('V24_APPROVED_RELEASE_MATCH: exact 92 reviewed files; manifest approval metadata only')
     mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('V24_REVIEW',json.dumps(m['v24_review']))
 if __name__=='__main__':main()
