@@ -227,6 +227,8 @@ jobs:
         run: python3 scripts/review_v23_join_contact.py
       - name: Prepare exact director-approved v24 release
         run: python3 scripts/review_v24_gallery.py
+      - name: Prepare v25 exact responsive image review candidate
+        run: python3 scripts/review_v25_activity_image.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -932,25 +934,33 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp assets/og-banna-beag-v22.jpg > SHA256SUMS.txt
-      - name: Enforce exact director-approved v24 release
+      - name: Enforce unapproved v25 review boundary
         run: |
           python3 - <<'PY'
-          import hashlib,json
+          import hashlib,json,os
           from pathlib import Path
-          a=json.loads(Path('scripts/v24_adoption.json').read_text())
+          assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
           r=Path('release')
           m=json.loads((r/'layered-release-manifest.json').read_text())
-          assert m['v23_review']['status']=='approved'
-          v=m['v24_review']
-          assert v['status']=='approved' and v['adoption']==a
-          assert v['unchanged_webp_count']==86 and v['social_image_unchanged']
-          lines=(r/'SHA256SUMS.txt').read_bytes().splitlines(keepends=True)
-          assert len(lines)==93
-          content=b''.join(l for l in lines if not l.endswith(b'  layered-release-manifest.json\n'))
-          assert len(content.splitlines())==92
-          assert hashlib.sha256(content).hexdigest()==a['release_without_manifest_sha256']
-          assert hashlib.sha256((r/'assets/og-banna-beag-v22.jpg').read_bytes()).hexdigest()==a['review_ogp_sha256']==m['v22_review']['social_image']['sha256']
-          print('V24_APPROVED_RELEASE_MATCH: all 92 non-manifest files exact')
+          assert m['v24_review']['status']=='approved'
+          v=m['v25_review']
+          assert v['status']=='review' and v['unchanged_webp_count']==86 and v['new_webp_count']==1
+          lines=(r/'SHA256SUMS.txt').read_text().splitlines()
+          assert len(lines)==94
+          # Reconstruct the exact v24 non-manifest digest from this release,
+          # substituting only its approved index and omitting the new derivative.
+          a=json.loads(Path('scripts/v24_adoption.json').read_text())
+          old=[]
+          for line in lines:
+              digest,name=line.split('  ',1)
+              if name in ('layered-release-manifest.json','assets/hero-session-mobile-v25-720.webp'):continue
+              if name=='index.html':digest=a['review_index_sha256']
+              old.append(f'{digest}  {name}\n')
+          assert len(old)==92
+          assert hashlib.sha256(''.join(old).encode()).hexdigest()==a['release_without_manifest_sha256']
+          assert hashlib.sha256((r/'assets/hero-session-mobile-v25-720.webp').read_bytes()).hexdigest()==v['derivative_sha256']
+          assert hashlib.sha256((r/'assets/hero-session-mobile.webp').read_bytes()).hexdigest()==v['source_sha256']
+          print('V25_REVIEW_ONLY: all original assets protected; no publication without explicit adoption')
           PY
       - name: Verify release integrity
         run: |
@@ -1016,39 +1026,33 @@ jobs:
           name: lighthouse-report
           path: lighthouse/
 
-      - name: v25 isolated paired performance experiment
-        if: github.event_name == 'pull_request'
+      - name: Verify responsive source selection at different device pixel ratios
         run: |
-          python3 scripts/benchmark_v25.py prepare
-          python3 -m http.server 8768 --directory v25-benchmark/experiment &
-          # The baseline server from the preceding Lighthouse step may be gone
-          # between steps; start it independently and verify both endpoints.
-          python3 -m http.server 8769 --directory release &
-          for port in 8768 8769; do
-            for attempt in 1 2 3 4 5; do
-              curl --fail --silent "http://localhost:$port/" -o /dev/null && break
-              sleep 1
-            done
-            curl --fail --silent "http://localhost:$port/" -o /dev/null
+          python3 -m http.server 8768 --directory release &
+          for attempt in 1 2 3 4 5; do
+            curl --fail --silent http://localhost:8768/ -o /dev/null && break
+            sleep 1
           done
-          node scripts/benchmark_v25_smoke.cjs
-          for pair in 1 2 3; do
-            if [ "$pair" = 2 ]; then order="experiment baseline"; else order="baseline experiment"; fi
-            for variant in $order; do
-              if [ "$variant" = baseline ]; then port=8769; else port=8768; fi
-              npx --yes lighthouse@12.6.0 "http://localhost:$port/" --chrome-flags="--headless --no-sandbox" --output=json --output-path="v25-benchmark/$variant-$pair.json" --only-categories=performance,accessibility,best-practices,seo
-            done
-          done
-          python3 scripts/benchmark_v25.py summarize
-      - uses: actions/upload-artifact@v4
-        if: always() && github.event_name == 'pull_request'
-        with:
-          name: v25-performance-experiment
-          path: |
-            v25-benchmark/*.json
-            v25-benchmark/*.png
-          if-no-files-found: warn
-
+          node <<'JS'
+          const {chromium}=require('playwright');
+          const assert=require('node:assert/strict');
+          (async()=>{
+            const browser=await chromium.launch();
+            for(const [width,dpr,expected] of [[320,1.75,'hero-session-mobile-v25-720.webp'],[390,1.75,'hero-session-mobile-v25-720.webp'],[390,3,'hero-session-mobile.webp'],[700,2,'hero-session-mobile.webp'],[1024,1,'hero-session.webp'],[1440,2,'hero-session.webp']]){
+              const page=await browser.newPage({viewport:{width,height:844},deviceScaleFactor:dpr,reducedMotion:'reduce'});
+              await page.goto('http://localhost:8768/');
+              const img=page.locator('#about .village-activity img');
+              await img.scrollIntoViewIfNeeded();
+              await img.evaluate(i=>{i.loading='eager';return i.decode()});
+              const data=await img.evaluate(i=>({src:i.currentSrc.split('/').pop(),width:i.getBoundingClientRect().width,height:i.getBoundingClientRect().height,overflow:document.documentElement.scrollWidth>innerWidth}));
+              assert.equal(data.src,expected);
+              assert(data.width>0&&data.height>0&&!data.overflow);
+              console.log('V25_DPR_PASS',width,dpr,JSON.stringify(data));
+              await page.close();
+            }
+            await browser.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
       - name: Record independent village review in Chromium
         if: github.event_name == 'pull_request'
         run: |
