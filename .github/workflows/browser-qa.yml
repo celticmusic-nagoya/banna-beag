@@ -1016,6 +1016,39 @@ jobs:
           name: lighthouse-report
           path: lighthouse/
 
+      - name: v25 isolated paired performance experiment
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 scripts/benchmark_v25.py prepare
+          python3 -m http.server 8768 --directory v25-benchmark/experiment &
+          # The baseline server from the preceding Lighthouse step may be gone
+          # between steps; start it independently and verify both endpoints.
+          python3 -m http.server 8769 --directory release &
+          for port in 8768 8769; do
+            for attempt in 1 2 3 4 5; do
+              curl --fail --silent "http://localhost:$port/" -o /dev/null && break
+              sleep 1
+            done
+            curl --fail --silent "http://localhost:$port/" -o /dev/null
+          done
+          node scripts/benchmark_v25_smoke.cjs
+          for pair in 1 2 3; do
+            if [ "$pair" = 2 ]; then order="experiment baseline"; else order="baseline experiment"; fi
+            for variant in $order; do
+              if [ "$variant" = baseline ]; then port=8769; else port=8768; fi
+              npx --yes lighthouse@12.6.0 "http://localhost:$port/" --chrome-flags="--headless --no-sandbox" --output=json --output-path="v25-benchmark/$variant-$pair.json" --only-categories=performance,accessibility,best-practices,seo
+            done
+          done
+          python3 scripts/benchmark_v25.py summarize
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: v25-performance-experiment
+          path: |
+            v25-benchmark/*.json
+            v25-benchmark/*.png
+          if-no-files-found: warn
+
       - name: Record independent village review in Chromium
         if: github.event_name == 'pull_request'
         run: |
