@@ -830,6 +830,10 @@ jobs:
               assert(frames.every(f=>f.margin==='0px'&&f.fit==='contain'),'gallery framing regression');
               if(width>=701)assert(Math.max(...frames.map(f=>f.top))-Math.min(...frames.map(f=>f.top))<2,'gallery cards not aligned');
               else assert(frames[0].top<frames[1].top&&frames[1].top<frames[2].top,'gallery mobile order regression');
+              const introPhrase=page.locator('#gallery .gallery-intro-phrase');
+              assert.equal(await introPhrase.innerText(),'ひとこま。');
+              assert(await introPhrase.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return getComputedStyle(e).whiteSpace==='nowrap'&&r.left>=p.left-1&&r.right<=p.right+1}),'v24 intro phrase must remain whole without overflow');
+              assert.equal(await introPhrase.locator('..').innerText(),'セッションやイベントでのひとこま。');
               assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
               assert.match(await page.locator('#session .session-visual figcaption').innerText(),/2024\.05\.07・セッション映像より/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
