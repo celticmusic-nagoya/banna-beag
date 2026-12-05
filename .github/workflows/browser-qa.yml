@@ -999,8 +999,10 @@ jobs:
         run: |
           mkdir -p lighthouse
           python3 -m http.server 8766 --directory release &
+          trace_flags=()
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then trace_flags+=(--save-assets); fi
           for sample in 1 2 3; do
-            npx --yes lighthouse@12.6.0 http://localhost:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="lighthouse/sample-${sample}.json" --only-categories=performance,accessibility,best-practices,seo
+            npx --yes lighthouse@12.6.0 http://localhost:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="lighthouse/sample-${sample}.json" --only-categories=performance,accessibility,best-practices,seo "${trace_flags[@]}"
           done
           python3 - <<'PY'
           import hashlib, json, shutil
@@ -1057,6 +1059,35 @@ jobs:
             await browser.close();
           })().catch(e=>{console.error(e);process.exit(1)});
           JS
+      - name: v26 isolated cold-load diagnostics
+        if: github.event_name == 'pull_request'
+        run: |
+          python3 scripts/diagnose_v26_cold_load.py prepare
+          python3 -m http.server 8769 --directory release &
+          python3 -m http.server 8770 --directory v26-diagnostics/control &
+          for port in 8769 8770; do
+            for attempt in 1 2 3 4 5; do
+              curl --fail --silent "http://localhost:$port/" -o /dev/null && break
+              sleep 1
+            done
+            curl --fail --silent "http://localhost:$port/" -o /dev/null
+          done
+          for pair in 1 2; do
+            if [ "$pair" = 1 ]; then order="baseline control"; else order="control baseline"; fi
+            for variant in $order; do
+              if [ "$variant" = baseline ]; then port=8769; else port=8770; fi
+              npx --yes lighthouse@12.6.0 "http://localhost:$port/" --chrome-flags="--headless --no-sandbox" --output=json --output-path="v26-diagnostics/$variant-$pair.json" --only-categories=performance --save-assets
+            done
+          done
+          python3 scripts/diagnose_v26_cold_load.py summarize
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'pull_request'
+        with:
+          name: v26-cold-load-diagnostics
+          path: |
+            v26-diagnostics/*.json
+          if-no-files-found: warn
+
       - name: Record independent village review in Chromium
         if: github.event_name == 'pull_request'
         run: |
