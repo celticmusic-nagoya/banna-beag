@@ -84,6 +84,12 @@ def main():
     geometry=m['v13_depth_candidate']
     layouts={'landscape':((1672,941),'village-poster-v16.webp',geometry['landscape']),
              'portrait':((900,1350),'village-portrait-poster.webp',geometry['portrait'])}
+    if 'r04_feet_review' in m:
+        revised=m['r04_feet_review'];chars={k:dict(v) for k,v in chars.items()}
+        for key in ('fiddle','bodhran'):
+            chars[key]['motion']='assets/village-character-'+key+'-r04.webp'
+            chars[key]['still']='assets/village-still-'+key+'-r04.webp'
+        layouts={name:(size,'village-portrait-poster-r04.webp' if name=='portrait' else 'village-poster-r04.webp',dict(rects,**revised['rects'][name])) for name,(size,poster,rects) in layouts.items()}
     report={'manifest_sha256':digest(manifest),'source':'exact assembled release',
             'interpretation':'Edge flags and bottom motion are diagnostics only; human visual review required.',
             'characters':{}}

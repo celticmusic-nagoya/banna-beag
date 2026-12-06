@@ -1,19 +1,25 @@
-"""Read-only v26 diagnostic: exact v25 vs isolated static-script control.
+"""Read-only v26 diagnostic: exact v25+R04 vs isolated static-script control.
 The control is NOT a functional site or a release candidate.
 """
 import hashlib,json,re,shutil,statistics,sys
 from pathlib import Path
 ROOT=Path('v26-diagnostics')
-BASE='6aa092814a87c2aaf4dd1b3f6760b815ce59155f'
-DIGEST='5584c4e3bcc0ba010b593b2f24a6deee50bf2fba72a8b46ff15028fd869f61ab'
+BASE='213d5dd31b4677c5d4cb16110a9933c5878b2ec2'
+DIGEST='235a96c066354e62c75135e80ceec69ce71352d1788586cebc489a6aac9654f3'
 def sha(b):return hashlib.sha256(b).hexdigest()
 def verify():
     r=Path('release');s=(r/'SHA256SUMS.txt').read_bytes()
-    assert len(s.splitlines())==94
+    assert len(s.splitlines())==101
     assert sha(b''.join(x for x in s.splitlines(keepends=True) if not x.endswith(b'  layered-release-manifest.json\n')))==DIGEST
     for l in s.decode().splitlines():
         digest,name=l.split('  ',1);assert sha((r/name).read_bytes())==digest
-    assert json.loads((r/'layered-release-manifest.json').read_text())['v25_review']['status']=='approved'
+    m=json.loads((r/'layered-release-manifest.json').read_text())
+    assert m['v25_review']['status']=='approved'
+    a=json.loads(Path('scripts/r04_feet_adoption.json').read_text())
+    assert m['r04_feet_review']['status']=='approved' and m['r04_feet_review']['adoption']==a
+    assert a['release_without_manifest_sha256']==DIGEST
+    assert len(a['new_files'])==7
+    for name,digest in a['new_files'].items():assert sha((r/name).read_bytes())==digest
     return sha(s)
 def prepare():
     sums=verify();ROOT.mkdir(exist_ok=True)
@@ -59,7 +65,13 @@ def summarize():
             key=(e['pid'],e['tid'],e.get('name',''))
             z=by.setdefault(key,[0,0,0]);z[0]+=1;z[1]+=e['dur'];z[2]=max(z[2],e['dur'])
         top=[{'pid':k[0],'tid':k[1],'event':k[2],'count':v[0],'inclusive_ms':v[1]/1000,'max_ms':v[2]/1000} for k,v in sorted(by.items(),key=lambda kv:kv[1][1],reverse=True)[:20]]
-        traces.append({'file':str(p),'sha256':sha(p.read_bytes()),'event_count':len(events),'renderer_main_threads':len(threads),'top_inclusive_events':top})
+        tasks=sorted((e for e in events if e.get('ph')=='X' and e.get('name')=='RunTask' and (e.get('pid'),e.get('tid')) in threads),key=lambda e:e.get('dur',0),reverse=True)[:5]
+        task_details=[]
+        for t in tasks:
+            end=t['ts']+t.get('dur',0)
+            children=sorted((e for e in events if e is not t and e.get('ph')=='X' and (e.get('pid'),e.get('tid'))==(t['pid'],t['tid']) and e.get('ts',-1)>=t['ts'] and e.get('ts',-1)+e.get('dur',0)<=end and e.get('dur',0)>=3000),key=lambda e:e['dur'],reverse=True)[:12]
+            task_details.append({'pid':t['pid'],'tid':t['tid'],'raw_ms':t['dur']/1000,'children':[{'event':e['name'],'raw_inclusive_ms':e['dur']/1000,'source':e.get('args',{}).get('data',{}) .get('url'),'line':e.get('args',{}).get('data',{}).get('lineNumber')} for e in children]})
+        traces.append({'file':str(p),'sha256':sha(p.read_bytes()),'event_count':len(events),'renderer_main_threads':len(threads),'top_inclusive_events':top,'longest_renderer_tasks':task_details})
     result={'official':official,'paired':rows,'medians':med,'traces':traces,'limitations':'Two diagnostic pairs after official audits, not a release comparison. Static control removes functionality; renderer events may nest, and runner load is not randomized independently. No causal claim from benchmark index alone.'}
     (ROOT/'summary.json').write_text(json.dumps(result,indent=2));print('V26_DIAGNOSTIC',json.dumps({'official':official,'paired':rows,'medians':med,'trace_count':len(traces)}))
     assert verify()==json.loads((ROOT/'provenance.json').read_text())['checksum_list_sha256']
