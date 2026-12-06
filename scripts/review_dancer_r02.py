@@ -51,8 +51,9 @@ def main():
     h,n=re.subn(r'<img\b[^>]*data-character="dancer"[^>]*>',swap,h);assert n==1
     hp.write_text(h)
     assert all(sha(Path(k))==v for k,v in before.items() if k!='index.html')
-    assert m['characters']['dancer']['motion']=='assets/'+old.name
-    m['characters']['dancer']['motion']='assets/'+dest.name
+    assert m['characters']['dancer']['motion']==old.name
+    m['characters']['dancer']['motion']=dest.name
+    m['characters']['dancer']['frames']=46
     m['assets'][dest.name]={'sha256':MOTION,'bytes':dest.stat().st_size}
     m['dancer_r02_review']={'status':'review','base':BASE,'base_nonmanifest_sha256':DIGEST,'source_sha256':SOURCE,'candidate_sha256':MOTION,'candidate_bytes':dest.stat().st_size,'frames':46,'duration_ms':2700,'dimensions':[300,384],'scope':'motion URL only, no still/poster/controller/CSS change; originals protected'}
     mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
