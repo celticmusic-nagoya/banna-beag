@@ -233,6 +233,8 @@ jobs:
         run: python3 scripts/review_r04_feet.py
       - name: Prepare exact director-approved dancer R02 release
         run: python3 scripts/review_dancer_r02.py
+      - name: Prepare R03 knee correction review candidate
+        run: python3 scripts/review_dancer_r03.py
       - name: Verify approved photo assets
         run: |
           python3 - <<'PY'
@@ -476,14 +478,14 @@ jobs:
                   assert(await motionPage.locator('#village-tooltip').isVisible());
                   assert.equal(await motionPage.locator('.layered-village').getAttribute('data-hydrated'),'true');
                   if(key==='dancer'){
-                    assert.equal(await character.getAttribute('src'),'assets/village-character-dancer-r02.webp');
+                    assert.equal(await character.getAttribute('src'),'assets/village-character-dancer-r03.webp');
                     assert.deepEqual(await character.evaluate(i=>[i.naturalWidth,i.naturalHeight]),[300,384]);
                     for(let sample=0;sample<8;sample++){
-                      await motionPage.locator('.village-scene').screenshot({path:'screenshots/dancer-r02-desktop-'+sample+'.png'});
+                      await motionPage.locator('.village-scene').screenshot({path:'screenshots/dancer-r03-desktop-'+sample+'.png'});
                       await motionPage.waitForTimeout(340);
                     }
                     await motionPage.screenshot({path:'screenshots/dancer-alpha-1440.png'});
-                    console.log('DANCER_R02_DESKTOP_PASS');
+                    console.log('DANCER_R03_DESKTOP_PASS');
                   }
                   assert.equal(await motionPage.locator('.village-poster').isVisible(),false);
                   assert(await motionPage.locator('[data-furniture]').evaluateAll(ns=>ns.every(n=>!n.hidden&&n.complete&&n.naturalWidth===1672&&n.naturalHeight===941)));
@@ -676,13 +678,13 @@ jobs:
                   }
                   if(key==='dancer'){
                     const dancer=phone.locator('[data-character="dancer"]');
-                    assert.equal(await dancer.getAttribute('src'),'assets/village-character-dancer-r02.webp');
+                    assert.equal(await dancer.getAttribute('src'),'assets/village-character-dancer-r03.webp');
                     assert.deepEqual(await dancer.evaluate(i=>[i.naturalWidth,i.naturalHeight]),[300,384]);
                     for(let sample=0;sample<8;sample++){
-                      await phone.locator('.village-scene').screenshot({path:'screenshots/dancer-r02-phone-'+sample+'.png'});
+                      await phone.locator('.village-scene').screenshot({path:'screenshots/dancer-r03-phone-'+sample+'.png'});
                       await phone.waitForTimeout(340);
                     }
-                    console.log('DANCER_R02_PHONE_PASS');
+                    console.log('DANCER_R03_PHONE_PASS');
                   }
                   if(key==='dancer'||key==='concertina'){
                     assert(await phone.locator('[data-character="'+key+'"]').evaluate(e=>{const r=e.getBoundingClientRect(),s=e.closest('.village-scene').getBoundingClientRect();return r.height/s.height>.32&&r.height/s.height<.36}),'V13 enlarged portrait character bounds');
@@ -982,36 +984,30 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp assets/og-banna-beag-v22.jpg > SHA256SUMS.txt
-      - name: Enforce exact director-approved dancer R02 release and R04 preservation
+      - name: Enforce R03 review-only and exact R02 preservation
         run: |
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path
-          approval=json.loads(Path('scripts/dancer_r02_adoption.json').read_text())
+          assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
           r=Path('release')
           m=json.loads((r/'layered-release-manifest.json').read_text())
-          a=json.loads(Path('scripts/r04_feet_adoption.json').read_text())
-          assert m['r04_feet_review']['status']=='approved' and m['r04_feet_review']['adoption']==a
-          v=m['dancer_r02_review']
-          assert v['status']=='approved' and v['adoption']==approval and v['frames']==46 and v['duration_ms']==2700
+          a=json.loads(Path('scripts/dancer_r02_adoption.json').read_text())
+          assert m['dancer_r02_review']['status']=='approved' and m['dancer_r02_review']['adoption']==a
+          v=m['dancer_r03_review']
+          assert v['status']=='review' and v['frames']==46 and v['duration_ms']==2700
           lines=(r/'SHA256SUMS.txt').read_text().splitlines()
-          assert len(lines)==102
+          assert len(lines)==103
           old=[]
           for line in lines:
               digest,name=line.split('  ',1)
-              if name in ('layered-release-manifest.json','assets/village-character-dancer-r02.webp'):continue
+              if name in ('layered-release-manifest.json','assets/village-character-dancer-r03.webp'):continue
               if name=='index.html':digest=a['review_index_sha256']
               old.append(f'{digest}  {name}\n')
-          assert len(old)==100
+          assert len(old)==101
           assert hashlib.sha256(''.join(old).encode()).hexdigest()==a['release_without_manifest_sha256']
-          for name,digest in a['new_files'].items():
-              assert hashlib.sha256((r/name).read_bytes()).hexdigest()==digest
-          assert hashlib.sha256((r/'assets/village-character-dancer-r02.webp').read_bytes()).hexdigest()==v['candidate_sha256']
-          assert v['candidate_sha256']==approval['review_motion_sha256']
-          content=''.join(line+'\n' for line in lines if not line.endswith('  layered-release-manifest.json'))
-          assert len(content.splitlines())==101
-          assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
-          print('DANCER_R02_APPROVED_RELEASE_MATCH: all 101 reviewed non-manifest files exact; R04 originals protected')
+          assert hashlib.sha256((r/'assets/village-character-dancer-r03.webp').read_bytes()).hexdigest()==v['candidate_sha256']
+          print('DANCER_R03_REVIEW_ONLY: R02 originals preserved; no publication')
           PY
       - name: Verify release integrity
         run: |
