@@ -1,0 +1,25 @@
+{
+  "version": "R04",
+  "status": "approved",
+  "base": "6aa092814a87c2aaf4dd1b3f6760b815ce59155f",
+  "review_head": "54729336333150d608209819172f3496e59089b7",
+  "review_run_id": 47584817118,
+  "review_artifact_id": 15959869356,
+  "review_zip_sha256": "9907dc2e64a76eeca9bf36ffca1b7522d5d092c3b6bfc8fc9dff470b5f039cb8",
+  "review_manifest_sha256": "fdb11ddd22873fb953ebffc35edaa2f426acbe4e5b9b67ccb4ca077a6ed2182b",
+  "review_sha256sums_sha256": "217e1e116df4f4de52dd5d03215df233da4743422a13459a3ac5dce7e0d11271",
+  "release_without_manifest_sha256": "235a96c066354e62c75135e80ceec69ce71352d1788586cebc489a6aac9654f3",
+  "review_index_sha256": "09d47dc8558ea5faea317413e4f5948fe4b5b0b112870b2849ce7e0f586ed173",
+  "review_css_sha256": "2ff5735d831a5a2645c8f49e63dd8b725c9b1be13fc60b0749d220c2dcec869e",
+  "new_files": {
+    "assets/village-character-bodhran-r04.webp": "f5c46a452dc8dd1123a9c2e46901a885c382a172b929b337e3a3e9fe61add683",
+    "assets/village-character-fiddle-r04.webp": "f6f9667cef5e855ec3c93c94caf946e9c885a842ff969112437c71313b272bf8",
+    "assets/village-portrait-poster-r04.webp": "a671b2a1d7d7398f005450a8cb287dab1cd4dea5f588588a4d82e20430550584",
+    "assets/village-portrait-shadows-r04.webp": "601ced9b4b1665fad738a43e781ac1689262d3f399abb0ce8e4c8df7fb396903",
+    "assets/village-poster-r04.webp": "832834d7a02946174c5a972206e981b8e0bdba5bd2bca3d83ed0c8bd5a330d78",
+    "assets/village-still-bodhran-r04.webp": "ff2eb6e7dda020a731ef817023950ff269a87cfc7651979348923cae3f02b9af",
+    "assets/village-still-fiddle-r04.webp": "9d686e68643268c7d69b77ab6464a4374d6bac7c9ecfcdf7f3c0225a4675c521"
+  },
+  "authorization": "2026-12-05 director approved feet correction and requested main merge; subsequently requested one-foot rhythmic tapping; continuation under existing scoped approval",
+  "scope": "R04 feet completion and tapping only; exact reviewed release, no unrelated changes"
+}

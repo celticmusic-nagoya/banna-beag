@@ -229,7 +229,7 @@ jobs:
         run: python3 scripts/review_v24_gallery.py
       - name: Prepare exact director-approved v25 release
         run: python3 scripts/review_v25_activity_image.py
-      - name: Prepare R04 review-only feet completion candidate
+      - name: Prepare exact director-approved R04 feet release
         run: python3 scripts/review_r04_feet.py
       - name: Verify approved photo assets
         run: |
@@ -961,18 +961,18 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp assets/og-banna-beag-v22.jpg > SHA256SUMS.txt
-      - name: Enforce R04 review-only boundary and exact v25 preservation
+      - name: Enforce exact director-approved R04 release and v25 preservation
         run: |
           python3 - <<'PY'
           import hashlib,json,os
           from pathlib import Path
-          assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request'
+          approval=json.loads(Path('scripts/r04_feet_adoption.json').read_text())
           r=Path('release')
           m=json.loads((r/'layered-release-manifest.json').read_text())
           a=json.loads(Path('scripts/v25_adoption.json').read_text())
           assert m['v25_review']['status']=='approved' and m['v25_review']['adoption']==a
           v=m['r04_feet_review']
-          assert v['status']=='review' and len(v['new_files'])==7
+          assert v['status']=='approved' and v['adoption']==approval and v['new_files']==approval['new_files'] and len(v['new_files'])==7
           lines=(r/'SHA256SUMS.txt').read_text().splitlines()
           assert len(lines)==101
           old=[]
@@ -986,7 +986,10 @@ jobs:
           assert hashlib.sha256(''.join(old).encode()).hexdigest()==a['release_without_manifest_sha256']
           for name,digest in v['new_files'].items():
               assert hashlib.sha256((r/name).read_bytes()).hexdigest()==digest
-          print('R04_REVIEW_ONLY: 93 original nonmanifest files protected except index and CSS; seven versioned assets; no publish')
+          content=''.join(line+'\n' for line in lines if not line.endswith('  layered-release-manifest.json'))
+          assert len(content.splitlines())==100
+          assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
+          print('R04_APPROVED_RELEASE_MATCH: all 100 reviewed non-manifest files exact; v25 originals protected')
           PY
       - name: Verify release integrity
         run: |

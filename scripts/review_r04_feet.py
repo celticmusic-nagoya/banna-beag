@@ -1,5 +1,5 @@
-"""R04 review only. Rebuild feet assets from pinned input and exact v25 release.
-Original assets stay untouched. Do not run outside a pull-request build.
+"""R04 feet release. Rebuild pinned artwork on exact v25.
+Original assets stay untouched; approval pins exact tested output.
 """
 from pathlib import Path
 from html.parser import HTMLParser
@@ -31,7 +31,16 @@ def grade(im,f):
     rgb=np.clip(l+(rgb-l)*sat,0,1);rgb=np.clip((rgb-.5)*con+.5,0,1);rgb=np.clip(rgb*bright,0,1)
     a[:,:,:3]=np.rint(rgb*255).astype('uint8');return Image.fromarray(a)
 def main():
-    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request','R04 review only'
+    event=os.environ.get('GITHUB_EVENT_NAME')
+    assert event=='pull_request' or (event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main')
+    approval_path=Path('scripts/r04_feet_adoption.json')
+    approval=json.loads(approval_path.read_text()) if approval_path.is_file() else None
+    if event!='pull_request':assert approval is not None
+    if approval is not None:
+        assert approval['version']=='R04' and approval['status']=='approved'
+        assert approval['base']==BASE and approval['review_head']=='54729336333150d608209819172f3496e59089b7'
+        assert approval['review_run_id']==47584817118 and approval['review_artifact_id']==15959869356
+        assert approval['authorization']=="2026-12-05 director approved feet correction and requested main merge; subsequently requested one-foot rhythmic tapping; continuation under existing scoped approval"
     hp,cp,mp=map(Path,('index.html','style.css','layered-release-manifest.json'));A=Path('assets')
     paths=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(A.glob('*.webp'))+[A/'og-banna-beag-v22.jpg']
     before={str(p):sha(p) for p in paths};assert len(before)==93
@@ -110,5 +119,15 @@ def main():
     assert all(sha(Path(k))==v for k,v in before.items() if k not in ('index.html','style.css'))
     new_files={str(p):sha(p) for p in sorted(A.glob('*-r04.webp'))};assert len(new_files)==7
     m['r04_feet_review']={'status':'review','base':BASE,'source_zip_sha256':INPUT,'original_nonmanifest_sha256':DIGEST,'new_files':new_files,'rects':rects,'posters':poster_records,'motion':motion,'scope':'two musicians, two posters, portrait contact shadow; no other assets or controller edits'}
+    if approval is not None:
+        assert sha(hp)==approval['review_index_sha256'] and sha(cp)==approval['review_css_sha256']
+        assert new_files==approval['new_files']
+        assert hashlib.sha256((json.dumps(m,ensure_ascii=False,indent=2)+'\n').encode('utf-8')).hexdigest()==approval['review_manifest_sha256']
+        final_files=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(A.glob('*.webp'))+[A/'og-banna-beag-v22.jpg']
+        assert len(final_files)==100
+        assert hashlib.sha256(''.join(f'{sha(p)}  {p}\n' for p in final_files).encode()).hexdigest()==approval['release_without_manifest_sha256']
+        m['r04_feet_review']['status']='approved'
+        m['r04_feet_review']['adoption']=approval
+        print('R04_APPROVED_RELEASE_MATCH: exact 100 reviewed non-manifest files')
     mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n');print('R04_REVIEW',json.dumps(m['r04_feet_review']))
 if __name__=='__main__':main()
