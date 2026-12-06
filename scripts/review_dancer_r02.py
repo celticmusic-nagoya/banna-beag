@@ -1,4 +1,4 @@
-"""R02 dancer-only review candidate. Preserve exact R04 release before adding motion."""
+"""R02 dancer release. Preserve exact R04 and pin approved motion bytes."""
 from pathlib import Path
 import hashlib,json,os,re,shutil
 from PIL import Image
@@ -16,7 +16,16 @@ def frames(p):
             im.seek(i);im.load();data.append(np.asarray(im.convert('RGBA')).copy());times.append(im.info['duration'])
     return data,times
 def main():
-    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request','R02 needs explicit adoption'
+    event=os.environ.get('GITHUB_EVENT_NAME')
+    assert event=='pull_request' or (event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main')
+    approval_path=Path('scripts/dancer_r02_adoption.json')
+    approval=json.loads(approval_path.read_text()) if approval_path.is_file() else None
+    if event!='pull_request':assert approval is not None
+    if approval is not None:
+        assert approval['version']=='dancer-R02' and approval['status']=='approved'
+        assert approval['base']==BASE and approval['review_head']=='29c06d764424a866c59a94ebabe9ea0c1b5a1f4e'
+        assert approval['review_run_id']==47651790686 and approval['review_artifact_id']==15988299655
+        assert approval['authorization']=="ok：ダンサーR02を正式採用し、main統合・公開・公開後QAを実行してください。"
     A=Path('assets');hp=Path('index.html');mp=Path('layered-release-manifest.json')
     paths=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(A.glob('*.webp'))+[A/'og-banna-beag-v22.jpg']
     before={str(p):sha(p) for p in paths}
@@ -56,6 +65,15 @@ def main():
     m['characters']['dancer']['frames']=46
     m['assets'][dest.name]={'sha256':MOTION,'bytes':dest.stat().st_size}
     m['dancer_r02_review']={'status':'review','base':BASE,'base_nonmanifest_sha256':DIGEST,'source_sha256':SOURCE,'candidate_sha256':MOTION,'candidate_bytes':dest.stat().st_size,'frames':46,'duration_ms':2700,'dimensions':[300,384],'scope':'motion URL only, no still/poster/controller/CSS change; originals protected'}
+    if approval is not None:
+        assert sha(hp)==approval['review_index_sha256'] and sha(dest)==approval['review_motion_sha256']
+        assert hashlib.sha256((json.dumps(m,ensure_ascii=False,indent=2)+'\n').encode('utf-8')).hexdigest()==approval['review_manifest_sha256']
+        final_files=[Path(x) for x in ('index.html','style.css','robots.txt','sitemap.xml','favicon.svg')]+sorted(Path('.').glob('christmas-2026*.webp'))+sorted(A.glob('*.webp'))+[A/'og-banna-beag-v22.jpg']
+        assert len(final_files)==101
+        assert hashlib.sha256(''.join(f'{sha(p)}  {p}\n' for p in final_files).encode()).hexdigest()==approval['release_without_manifest_sha256']
+        m['dancer_r02_review']['status']='approved'
+        m['dancer_r02_review']['adoption']=approval
+        print('DANCER_R02_APPROVED_RELEASE_MATCH: exact 101 reviewed non-manifest files')
     mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
     print('DANCER_R02_REVIEW',json.dumps(m['dancer_r02_review']))
 if __name__=='__main__':main()
