@@ -1,0 +1,16 @@
+{
+  "version": "dancer-R02",
+  "status": "approved",
+  "base": "213d5dd31b4677c5d4cb16110a9933c5878b2ec2",
+  "review_head": "29c06d764424a866c59a94ebabe9ea0c1b5a1f4e",
+  "review_run_id": 47651790686,
+  "review_artifact_id": 15988299655,
+  "review_zip_sha256": "acd178e323301a8bc9d0f310e5f56ce09fcb04af1e07b9f7887c29b23251ce4f",
+  "review_manifest_sha256": "4c361147633f9a1932d2370ad5e2173259962d2069dcd6839e126a64a49cb666",
+  "review_sha256sums_sha256": "a99040336db8d4e28f124eb7067a3197a109c22143d822f3c113d15e1803ed8f",
+  "release_without_manifest_sha256": "1fac7cdae233418b9d31ff9a27f690acb24dc55048341d21b69fadbe17b50941",
+  "review_index_sha256": "a5cc99bafce3bb01b265572525e606664e5c871325b510b540f1d797283447c0",
+  "review_motion_sha256": "f65d83df05220689f6b3f48b0ad91910e0048a12d59f06698d000fe2d9f96fd0",
+  "authorization": "ok：ダンサーR02を正式採用し、main統合・公開・公開後QAを実行してください。",
+  "scope": "Exact reviewed 46-frame dancer R02 motion; one motion URL, unchanged CSS, posters, controller and original assets"
+}
