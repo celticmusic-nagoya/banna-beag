@@ -1,0 +1,2 @@
+# R03 expression study
+Director feedback: R02 sounds mechanical. R01/R02 retained. Fix per-note peak normalization, identical envelope and quantized phrasing. Real piano/forte sample choices, short modeled bow/legato transitions, selected cut/roll gestures, two-beat jig lift, bellows phrase curve, real R02 frame drum. Remove synthetic pluck. No claim of real performance; source arco vibrato and single reed takes remain. Review only, no publication. CC0 public sources only. Listening and blind comparison pending.
