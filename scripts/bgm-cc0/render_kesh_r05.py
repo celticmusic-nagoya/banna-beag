@@ -129,8 +129,8 @@ for voice in banks:
  assert actual==expected,(voice,len(actual),len(expected))
  assert all(e['lead'] and e['accent']>.25 for e in events if e['voice']==voice)
 assert len(events)==2*len(expected)
-f=[e for e in events if e['voice']=='fiddle'];a=[e for e in events if e['voice']=='accordion']
-assert max(abs(x['start_frame']-y['start_frame']) for x,y in zip(f,a))<=round(.015*R)
+fiddle_events=[e for e in events if e['voice']=='fiddle'];accordion_events=[e for e in events if e['voice']=='accordion']
+assert max(abs(x['start_frame']-y['start_frame']) for x,y in zip(fiddle_events,accordion_events))<=round(.015*R)
 print('UNISON_FULL_SCORE_PASS',len(expected),len(events))
 assert sum(e['join_in'] for e in events)==sum(e['join_out'] for e in events)
 # Use the already verified R02 actual drum stem, not synthetic plucked accompaniment.
@@ -155,5 +155,5 @@ for name,args in [('kesh-jig-r05.ogg',['-c:a','libopus','-b:a','112k']),('kesh-j
 pcm=subprocess.check_output(['ffmpeg','-v','error','-i',str(out/'kesh-jig-r05.ogg'),'-ac','2','-ar',str(R),'-f','s16le','pipe:1']);assert len(pcm)==N*4
 s=subprocess.run(['ffmpeg','-hide_banner','-i',str(out/'kesh-jig-r05.ogg'),'-af','loudnorm=print_format=json','-f','null','-'],capture_output=True,text=True,check=True).stderr
 loud=json.loads(s[s.rfind('{'):s.rfind('}')+1]);assert float(loud['input_tp'])<=-1
-report={'status':'technical candidate only','seconds':N/R,'frames':N,'events':events,'ornament_count':sum(len(e['ornaments']) for e in events),'crossfade_pairs':sum(e['join_in'] for e in events),'unison_note_counts':{v:sum(e['voice']==v for e in events) for v in banks},'unison_verified':True,'max_onset_difference_ms':1000*max(abs(x['start_frame']-y['start_frame']) for x,y in zip(f,a))/R,'calibration':cal,'sources':'pinned public CC0 recordings; R02 frame drum reused unchanged at .82 gain; no synthetic pluck','score_reference':'https://thecelticroom.org/tunes/tune-pages/kesh-jig.html','technique_reference':['https://oaim.ie/irish-fiddle/fiddle-basics/','https://oaim.ie/irish-fiddle/irish-fiddle-for-violinists/','https://siamsa.ie/ornamentation/'],'loudness':loud,'files':{p.name:{'sha256':sha(p),'bytes':p.stat().st_size} for p in out.iterdir() if p.is_file()},'limitations':'crossfaded single-note recordings, not true sampled legato; classical vibrato and one reed take per key; listening pending'}
+report={'status':'technical candidate only','seconds':N/R,'frames':N,'events':events,'ornament_count':sum(len(e['ornaments']) for e in events),'crossfade_pairs':sum(e['join_in'] for e in events),'unison_note_counts':{v:sum(e['voice']==v for e in events) for v in banks},'unison_verified':True,'max_onset_difference_ms':1000*max(abs(x['start_frame']-y['start_frame']) for x,y in zip(fiddle_events,accordion_events))/R,'calibration':cal,'sources':'pinned public CC0 recordings; R02 frame drum reused unchanged at .82 gain; no synthetic pluck','score_reference':'https://thecelticroom.org/tunes/tune-pages/kesh-jig.html','technique_reference':['https://oaim.ie/irish-fiddle/fiddle-basics/','https://oaim.ie/irish-fiddle/irish-fiddle-for-violinists/','https://siamsa.ie/ornamentation/'],'loudness':loud,'files':{p.name:{'sha256':sha(p),'bytes':p.stat().st_size} for p in out.iterdir() if p.is_file()},'limitations':'crossfaded single-note recordings, not true sampled legato; classical vibrato and one reed take per key; listening pending'}
 (out/'report.json').write_text(json.dumps(report,indent=2));print('R05_UNISON_RENDER_PASS',len(events),report['ornament_count'],loud,report['files'])
