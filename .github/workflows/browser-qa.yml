@@ -245,7 +245,7 @@ jobs:
               data=p.read_bytes()
               assert data[:4]==b'RIFF' and data[8:12]==b'WEBP', f'Invalid WebP: {p}'
           PY
-      - name: R25 preflight: Assemble release candidate without publishing
+      - name: R25 preflight - Assemble release candidate without publishing
         if: env.R25_REVIEW == 'true'
         run: |
           mkdir -p release/assets
@@ -254,7 +254,7 @@ jobs:
           cp layered-release-manifest.json release/
           cd release
           sha256sum index.html style.css robots.txt sitemap.xml favicon.svg christmas-2026*.webp layered-release-manifest.json assets/*.webp assets/og-banna-beag-v22.jpg > SHA256SUMS.txt
-      - name: R25 preflight: Enforce exact director-approved dancer R02 release and R04 preservation
+      - name: R25 preflight - Enforce exact director-approved dancer R02 release and R04 preservation
         if: env.R25_REVIEW == 'true'
         run: |
           python3 - <<'PY'
