@@ -1,0 +1,26 @@
+# v26 cold-load diagnostics — 2026-12-05 JST
+
+Current approved main 6aa092814a87c2aaf4dd1b3f6760b815ce59155f; exact v25 production release 15858910887 and Lighthouse 15858085926 independently downloaded. ZIP SHA-256 8b9108158804fd644040eeef107f0475df34cccdeb86c213eac4b2854f496ee7 and 57a1068278edf5f84d5d38680f3c537619472478f250c1f7eaa6633b8138818b; CRC and release 94/94 checksums pass. Lighthouse checksum-list binding 9068badff845014fe4a43344fb2379c690031f0004041479779c34e28d919656 matches actual release. No source edits or deployment.
+ 
+| Sample | Performance | TBT ms | LCP ms | Benchmark index | Main thread ms | Style/layout ms | Script eval ms |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 73 | 958.5 | 3002.4 | 1712.5 | 1888.5 | 657.0 | 41.3 |
+| 2 | 93 | 81 | 3152.1 | 2402.5 | 596.0 | 256.6 | See original report |
+| 3 | 93 | 80 | 3152.3 | 2453.5 | 618.6 | 251.9 | 39.9 |
+
+All transfer 513726 bytes; no third-party requests in summary; same LCP village portrait poster, preload and high priority already present. Slow sample benchmark index about 29% below fast median, and long tasks 384ms unattributed / 341, 242, 168, 109ms document attributed. Script evaluation alone does not account for slow sample. Document attribution is not proof of JavaScript causation. Mainthread Other 1015ms vs ~236–258ms. LCP is actually lower in low-score sample, so investigate TBT separately from LCP. Raw traces were not retained in original production report. 
+New diagnostic-only PR: keep v25 release and existing QA/publication gates unchanged; capture raw traces of official PR audits, then 2 alternating pairs of exact v25 vs isolated copy with seven executable script tags removed. JSON-LD and inert event JSON retained, assets/CSS unchanged. Control intentionally nonfunctional and never eligible for release. Record environment benchmark, LCP phase, long tasks and inclusive renderer event durations (not additive); preserve raw trace data. Actual device/field QA not conducted. Do not remove scripts, change publication thresholds, or adopt any speed optimization solely from this diagnostic. Further changes require evidence-backed candidate and explicit approval.
+
+## v25 diagnostic result (superseded baseline, preserved evidence)
+Run 47473663674 at 028c837fff6d0d935222d1ddf23db028602bdd1e completed success. Independently downloaded diagnostic artifact 15913033083 SHA-256 08ec6e5b2074a1775126f08d5d6ec30d5fdce27c6f95091a5d06a6519fd2fb0c and official trace artifact 15913280979 SHA-256 c6dcba9d8795b0bc6b85202577d9ddeb0346aa6563c7c954eb1cd94177eadaeb, ZIP CRC and all seven raw trace hashes against summary passed. Two paired medians: baseline → nonfunctional script-free control, performance 93→94, LCP 3152.24→3001.71 ms (-150.53 ms), TBT 12→19.5 ms, main thread 448.14→423.05 ms. This is insufficient to justify removing or disabling functionality; no candidate adopted. Official samples 84/93/93, TBT 369/37/48 ms. First raw renderer longest RunTask 147.792 ms includes UpdateLayoutTree 78.990 ms and Layout 63.020 ms; these raw trace durations differ from Lighthouse simulated audit values and nested events must not be added indiscriminately. The separate 34.098 ms task includes script evaluation 32.53 ms. Layout is a substantive cost; environment variation remains possible, not proven causal. Retain existing functionality.
+
+## Synchronize to v25+R04 — 2026-12-06 JST
+Current main 213d5dd31b4677c5d4cb16110a9933c5878b2ec2, exact production artifact 15960499863 SHA-256 2b285f8b4c31dcc270cbf7489ff29dc767d975739c72717328d8c01752e75b93. Independently verified ZIP CRC, all 101 checksums, exact approved 100 non-manifest digest 235a96c066354e62c75135e80ceec69ce71352d1788586cebc489a6aac9654f3. Lighthouse artifact 15960843590 SHA-256 d628a1c2d0577a1f6c8e5864a6898a777c2aa2daa613d6703a7b04b5a130e2c0; CRC and checksum list binding d53d678c28be75ee062c3271c89b9475d445e1d4241db90ece4b425f3d51c30d match. Actual HTML still contains seven executable script tags.
+
+| Sample | Performance | TBT ms | LCP ms | Benchmark index | Style/layout ms | Script eval ms |
+|---|---|---|---|---|---|---|
+| 1 | 74 | 832 | 3003.09 | 2324.5 | 1077.3 | 180.7 |
+| 2 | 93 | 75 | 3077.61 | 2792 | 245.5 | 37.6 |
+| 3 | 93 | 87 | 3153.16 | 2816.5 | 247.9 | 35.9 |
+
+Transfer is 516539 bytes in all three. Initial layout and script both increase, with layout the larger absolute increase. No field or real Android measurement. Merge latest main into existing draft PR without rewriting history: rebuild tree from main, reapply only diagnostic script, workflow additions, documentation. Verify exact R04 adoption, seven versioned WebPs, all 101 checksums before and after isolated control. Same two alternating diagnostic pairs, now add raw longest task child evidence. No production HTML/CSS/assets changes, no change to approved R04 browser/publish gates, no main integration. New diagnostic run not yet executed at commit time; old results are not evidence for new baseline. Next inspect new trace result and evaluate a targeted layout/initialization experiment only if evidence supports it.
