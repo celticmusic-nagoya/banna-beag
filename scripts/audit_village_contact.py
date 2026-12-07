@@ -90,6 +90,10 @@ def main():
             chars[key]['motion']='assets/village-character-'+key+'-r04.webp'
             chars[key]['still']='assets/village-still-'+key+'-r04.webp'
         layouts={name:(size,'village-portrait-poster-r04.webp' if name=='portrait' else 'village-poster-r04.webp',dict(rects,**revised['rects'][name])) for name,(size,poster,rects) in layouts.items()}
+    r25=m.get('dancer_r25_review')
+    if r25:
+        for name,(_,_,rects) in layouts.items():
+            rects['dancer']=r25['effective_rects_rounded_native']['pc' if name=='landscape' else 'phone']
     report={'manifest_sha256':digest(manifest),'source':'exact assembled release',
             'interpretation':'Edge flags and bottom motion are diagnostics only; human visual review required.',
             'characters':{}}
@@ -119,7 +123,16 @@ def main():
         sheet.save(out/f'{key}-frames.png')
     for name,(scene_size,poster_name,rects) in layouts.items():
         with Image.open(root/poster_name) as im:
-            poster=im.convert('RGB').resize(scene_size,Image.Resampling.LANCZOS)
+            poster=im.convert('RGBA')
+        if r25:
+            key='pc' if name=='landscape' else 'phone'
+            patch=r25['poster_patches'][key]
+            patch_name='village-dancer-poster-patch-r25.webp' if key=='pc' else 'village-portrait-dancer-poster-patch-r25.webp'
+            assert poster.size==tuple(patch['poster_size'])
+            assert digest(root/patch_name)==patch['patch_sha']
+            with Image.open(root/patch_name) as overlay:
+                poster.alpha_composite(overlay.convert('RGBA'),dest=tuple(patch['bbox'][:2]))
+        poster=poster.convert('RGB').resize(scene_size,Image.Resampling.LANCZOS)
         poster.save(out/f'{name}-overview.png')
         sheet=Image.new('RGB',(3*340,4*300),'#e5e0d5')
         for i,(key,rect) in enumerate(rects.items()):
