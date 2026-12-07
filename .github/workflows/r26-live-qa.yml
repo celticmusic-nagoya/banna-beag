@@ -1,0 +1,55 @@
+name: R26 Live Site QA
+on:
+  push:
+    branches: [review/r26-live-qa]
+permissions:
+  contents: read
+jobs:
+  live:
+    if: github.repository == 'celticmusic-nagoya/banna-beag' && github.ref == 'refs/heads/review/r26-live-qa'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      R25_REVIEW: 'true'
+      SITE: https://celticmusic-nagoya.github.io/banna-beag/
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 607cda4cd32750750c46f313dabe07647a77089f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Confirm actual live release and reuse approved browser QA
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "607cda4cd32750750c46f313dabe07647a77089f"
+          mkdir -p screenshots
+          curl -fsSL "${SITE}index.html?release=607cda4cd32750750c46f313dabe07647a77089f" -o screenshots/public-index.html
+          curl -fsSL "${SITE}layered-release-manifest.json?release=607cda4cd32750750c46f313dabe07647a77089f" -o screenshots/public-manifest.json
+          printf '%s\n' '4e4d4e473526d1066c7515d9c3a2088935417ffb20cf8488471ffea43863592c  screenshots/public-index.html' '977ee49ecddd0391e36df2732286b6f1b3ea6d4ad2ad01b0151d00c3b64d9ef3  screenshots/public-manifest.json' | sha256sum -c -
+          python3 - <<'PY'
+          import os
+          from pathlib import Path
+          s=Path('.github/workflows/browser-qa.yml').read_text()
+          marker="          node <<'JS'\n          const {chromium}"
+          start=s.index(marker)+len("          node <<'JS'\n")
+          end=s.index("\n          JS\n",start)
+          lines=s[start:end].splitlines()
+          assert all(x.startswith('          ') or not x for x in lines)
+          code='\n'.join(x[10:] for x in lines)
+          assert code.count('http://localhost:8765/')>10
+          code=code.replace('http://localhost:8765/',os.environ['SITE'])
+          assert 'localhost:8765' not in code
+          Path('live-qa.cjs').write_text(code+'\n')
+          PY
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run same real browser assertions on public HTTPS site
+        run: node live-qa.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r26-live-browser-evidence
+          path: screenshots/
+          if-no-files-found: error
