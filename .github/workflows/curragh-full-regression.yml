@@ -60,11 +60,16 @@ jobs:
           end=s.index("\n          JS\n",start)
           lines=s[start:end].splitlines()
           assert all(x.startswith('          ') or not x for x in lines)
-          Path('regression.cjs').write_text('\n'.join(x[10:] for x in lines)+'\n')
+          code='\n'.join(x[10:] for x in lines)+'\n'
+          before="assert.equal(await page.locator('time').count(),3);"
+          after="assert.equal(await page.locator('time:not(#curragh-next-date)').count(),3);assert.equal(await page.locator('#curragh-session time#curragh-next-date').count(),1);assert.equal(await page.locator('time').count(),4);"
+          assert code.count(before)==1
+          code=code.replace(before,after)
+          Path('regression.cjs').write_text(code)
           PY
       - run: npm install --no-save playwright@1.51.1
       - run: npx playwright install --with-deps chromium
-      - name: Run unchanged full production browser assertions on exact candidate
+      - name: Run full production browser assertions with separate recurring date count
         run: |
           python3 -m http.server 8765 --directory release &
           for i in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8765/ -o /dev/null && break; sleep 1; done
