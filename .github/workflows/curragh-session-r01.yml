@@ -1,0 +1,61 @@
+name: Curragh session R01 review
+on:
+  push:
+    branches: [review/curragh-session-r01]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build exact review from approved release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p evidence release
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16049802590/zip" > /tmp/r26.zip
+          echo '58845bde93d069c5016775ac6976e73700b1a2a7c2b1b42f28a71555843341c6  /tmp/r26.zip' | sha256sum -c -
+          unzip -tq /tmp/r26.zip
+          unzip -q /tmp/r26.zip -d release
+          python3 scripts/study_curragh_session.py release | tee evidence/build.txt
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Real browser date and responsive checks
+        run: |
+          python3 -m http.server 8765 --directory release &
+          for i in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8765/ -o /dev/null && break; sleep 1; done
+          node scripts/study_curragh_session.cjs
+      - name: Three cold mobile audits
+        run: |
+          python3 -m http.server 8766 --directory release &
+          for i in 1 2 3; do
+            npx --yes lighthouse@12.6.0 http://localhost:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="evidence/lighthouse-$i.json" --only-categories=performance,accessibility,best-practices,seo
+          done
+          python3 - <<'PY'
+          import json,statistics
+          from pathlib import Path
+          rows=[{k:v['score']*100 for k,v in json.loads(Path(f'evidence/lighthouse-{i}.json').read_text())['categories'].items()} for i in range(1,4)]
+          print(rows)
+          Path('evidence/lighthouse-summary.json').write_text(json.dumps(rows,indent=2))
+          assert statistics.median(r['performance'] for r in rows)>=90
+          assert all(r[k]>=95 for r in rows for k in ['accessibility','best-practices','seo'])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: curragh-session-r01
+          path: |
+            evidence/
+            release/index.html
+            release/layered-release-manifest.json
+            release/SHA256SUMS.txt
+          if-no-files-found: error

@@ -1,0 +1,2 @@
+# Curragh session R01
+User-confirmed 2026-12-09 Wed 19:00–21:00 JST; recurring second Wednesday, future dates labeled planned. Venue THE CURRAGH IRISHPUB in Nagoya Sakae. No unconfirmed fee/reservation claims. Separate from performance archives; next performance banner unchanged. Existing participation rules preserved, official venue and SNS links. Review-only; no adoption/main/publish until approved.
