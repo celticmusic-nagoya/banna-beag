@@ -1,0 +1,15 @@
+{
+  "version": "R26-performance",
+  "status": "approved",
+  "r25_head": "a402d98b74dbb3fe7fd49899b24313f2a7a89c21",
+  "r25_approved_sums": "9b1c9276da48e2febdc9bc752b387ab005665bc8652951c14f8dcaf65535f644",
+  "r25_approval_sha256": "c3b3cd3c6c5508b7fd3dc92f9109c9f90e7cffdb0f2ac07e23e8e0f30a3d7d36",
+  "study_head": "33838127c0240babe836d3f93d85887c993cbde1",
+  "study_run_id": 47790154744,
+  "study_artifact_id": 16046542472,
+  "study_zip_sha256": "b2577901a4cfbbe87c655e2c0e08c85efd71d514584b69e3c928dfd24f564ad9",
+  "study_trial_sums_sha256": "735329d5c67762b4d002acb5ba87b62c1149dc20b4f31497091524dec1aaf065",
+  "approved_index_sha256": "4e4d4e473526d1066c7515d9c3a2088935417ffb20cf8488471ffea43863592c",
+  "css_bytes": 330,
+  "authorization": "ok: R26 performance delta, retain approved R25 dancer assets, update PR44 approval and hashes, full QA, main merge, publish and public QA; existing quality gates unchanged; 2026-12-07 JST"
+}

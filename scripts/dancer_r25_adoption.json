@@ -1,0 +1,13 @@
+{
+  "version": "dancer-R25",
+  "status": "approved",
+  "base": "abef1ff96acd2cda2373d47625b873feab1c6fa6",
+  "review_head": "686bc9ae58bf2c467904741b1df7fc65dcd55da2",
+  "review_run_id": 47769759245,
+  "review_artifact_id": 16038400313,
+  "review_zip_sha256": "e26e324accf5a5b2f34afa9b2b4e2e0343a742c0940f43fb23ae98545f06efc9",
+  "review_sums_sha256": "a8a4a40db9e16670c42aa7d925390a45ce4e40cf0b831b87ce20bcd69bb591d2",
+  "review_manifest_sha256": "cef16e2e3ff16d7b355c6b39c36c4b14fbc54ad0331bcb4eb471a3b9ebe7370e",
+  "authorization": "ok",
+  "authorization_context": "2026-12-07 JST: PR #44 R25 formal adoption, exact reviewed assets, production build, full QA, main integration, deployment and public QA; preserve originals and existing quality gates."
+}
