@@ -1,0 +1,35 @@
+name: Kesh CC0 frame drum R02 review
+on:
+  push:
+    branches: [review/kesh-cc0-r02]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    if: github.repository == 'celticmusic-nagoya/banna-beag' && github.ref == 'refs/heads/review/kesh-cc0-r02'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore exact R01 and render separate R02
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p base
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16057382770/zip" > /tmp/r01.zip
+          echo 'c88ec8d17a1f6c6969df91d62016d9bb90984f388c1b2c295985823a0adb1842  /tmp/r01.zip' | sha256sum -c -
+          unzip -tq /tmp/r01.zip
+          unzip -q /tmp/r01.zip -d base
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          python3 -m pip install --user numpy==2.2.6
+          python3 scripts/bgm-cc0/render_kesh_r02.py base evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kesh-cc0-r02
+          path: evidence/
+          if-no-files-found: error
