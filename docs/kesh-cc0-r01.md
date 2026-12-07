@@ -1,0 +1,2 @@
+# Kesh Jig CC0 R01
+Director requests CC0 rather than CC BY. Traditional tune; new arrangement using exact public upstream CC0 sample acquisition from TWO main 6ae52ac473e0c0acb43f7a311b4ee36299a79072, no TWO music or private assets. Source receipt and audio technical checks required. Original synthetic plucked accompaniment clearly identified. Review only, no site adoption or publication. CC0 dedication of new arrangement subject to director adoption. Existing Fiddle De Dee review superseded.

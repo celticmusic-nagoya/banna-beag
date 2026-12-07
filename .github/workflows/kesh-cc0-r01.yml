@@ -1,0 +1,32 @@
+name: Kesh Jig CC0 sample review
+on:
+  push:
+    branches: [review/kesh-cc0-r01]
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Use existing public CC0 source pins and sample rendering
+        run: |
+          python3 -m pip install --user numpy==2.2.6 scipy==1.15.3
+          python3 scripts/bgm-cc0/render_kesh.py evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kesh-cc0-r01
+          path: |
+            evidence/*.ogg
+            evidence/*.mp3
+            evidence/*.wav
+            evidence/report.json
+            evidence/accordion/transport.json
+            evidence/accordion/LICENSE.txt
+            evidence/violin/transport.json
+            evidence/violin/LICENSE
+          if-no-files-found: error
