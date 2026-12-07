@@ -1,0 +1,90 @@
+name: R26 Performance A-B Study
+on:
+  push:
+    branches: [review/r26-performance-ab]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  comparison:
+    if: github.repository == 'celticmusic-nagoya/banna-beag' && github.ref == 'refs/heads/review/r26-performance-ab'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Download exact preserved R25 artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p study
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16044462821/zip" > study/base.zip
+          echo '8be56796f70cf6a0d3784f5ca156539b4c34e11cc6cffd001ff05d927029b30c  study/base.zip' | sha256sum -c -
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, zipfile, shutil, json
+          root=Path('study')
+          digest=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          with zipfile.ZipFile(root/'base.zip') as z:
+              assert z.testzip() is None
+              assert all(not Path(n).is_absolute() and '..' not in Path(n).parts for n in z.namelist())
+              z.extractall(root/'base')
+          b=root/'base'
+          assert digest(b/'SHA256SUMS.txt')=='9b1c9276da48e2febdc9bc752b387ab005665bc8652951c14f8dcaf65535f644'
+          rows=[line.split('  ',1) for line in (b/'SHA256SUMS.txt').read_text().splitlines()]
+          assert len(rows)==106 and len({n for _,n in rows})==106
+          assert all(digest(b/n)==d for d,n in rows)
+          assert {str(p.relative_to(b)) for p in b.rglob('*') if p.is_file()}=={n for _,n in rows}|{'SHA256SUMS.txt'}
+          t=root/'trial';shutil.copytree(b,t)
+          css='\n<style id="r26-deferred-layout">@media(max-width:760px){#about{content-visibility:auto;contain-intrinsic-size:auto 490px}#session{content-visibility:auto;contain-intrinsic-size:auto 620px}#events{content-visibility:auto;contain-intrinsic-size:auto 1250px}#join{content-visibility:auto;contain-intrinsic-size:auto 630px}}</style>\n'
+          p=t/'index.html';s=p.read_text();assert s.count('</head>')==1;p.write_text(s.replace('</head>',css+'</head>',1))
+          assert digest(p)=='4e4d4e473526d1066c7515d9c3a2088935417ffb20cf8488471ffea43863592c'
+          assert all(digest(t/n)==d for d,n in rows if n!='index.html')
+          # Study checksum list is separate; never claim production approval.
+          (t/'SHA256SUMS.txt').write_text(''.join(f'{digest(t/n)}  {n}\n' for _,n in rows))
+          out=root/'reports';out.mkdir()
+          (out/'inputs.json').write_text(json.dumps({'source_run':47780595792,'artifact':16044462821,'base_zip_sha256':digest(root/'base.zip'),'base_sums':digest(b/'SHA256SUMS.txt'),'trial_sums':digest(t/'SHA256SUMS.txt'),'base_index':digest(b/'index.html'),'trial_index':digest(p),'study_only':True},indent=2))
+          PY
+      - name: Fixed six cold audits in alternating order
+        run: |
+          set -euo pipefail
+          npx --yes lighthouse@12.6.0 --version
+          python3 -m http.server 8766 --directory study/base > /tmp/r26-base-server.log 2>&1 &
+          python3 -m http.server 8767 --directory study/trial > /tmp/r26-trial-server.log 2>&1 &
+          for p in 8766 8767; do
+            for i in 1 2 3 4 5; do curl --fail --silent "http://localhost:$p/" -o /dev/null && break; sleep 1; done
+            curl --fail --silent "http://localhost:$p/" -o /dev/null
+          done
+          i=0
+          for mode in base trial trial base base trial; do
+            i=$((i+1))
+            port=8766; if [ "$mode" = trial ]; then port=8767; fi
+            npx --yes lighthouse@12.6.0 "http://localhost:$port/" --chrome-flags="--headless --no-sandbox" --output=json --output-path="study/reports/${i}-${mode}.json" --only-categories=performance,accessibility,best-practices,seo
+          done
+      - name: Report all samples without selection
+        run: |
+          python3 - <<'PY'
+          import json, statistics
+          from pathlib import Path
+          root=Path('study/reports'); samples=[]
+          for i,mode in enumerate(['base','trial','trial','base','base','trial'],1):
+              r=json.loads((root/f'{i}-{mode}.json').read_text());a=r['audits']
+              scores={k:r['categories'][k]['score']*100 for k in ['performance','accessibility','best-practices','seo']}
+              samples.append({'order':i,'variant':mode,'scores':scores,'lcp_ms':a['largest-contentful-paint']['numericValue'],'tbt_ms':a['total-blocking-time']['numericValue'],'benchmark_index':r.get('environment',{}).get('benchmarkIndex')})
+          summary={}
+          for mode in ['base','trial']:
+              s=[x for x in samples if x['variant']==mode]
+              med=statistics.median(x['scores']['performance'] for x in s)
+              summary[mode]={'median_performance':med,'median_lcp_ms':statistics.median(x['lcp_ms'] for x in s),'median_tbt_ms':statistics.median(x['tbt_ms'] for x in s),'existing_threshold_pass':med>=90 and all(x['scores'][k]>=95 for x in s for k in ['accessibility','best-practices','seo'])}
+          report={'study_only':True,'samples':samples,'summary':summary}
+          (root/'comparison.json').write_text(json.dumps(report,indent=2))
+          print(json.dumps(report,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r26-performance-ab
+          path: study/reports/
+          if-no-files-found: error
