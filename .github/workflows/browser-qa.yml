@@ -302,6 +302,17 @@ jobs:
           const assert=require('node:assert/strict');
           (async()=>{
             const browser=await chromium.launch();
+            // Exercise actual rendered content, not the intentionally skipped offscreen subtree.
+            async function reveal(page,section,probe){
+              await page.locator(section).evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}));
+              await page.waitForFunction(s=>{const e=document.querySelector(s);return e&&e.checkVisibility({contentVisibilityAuto:true})&&e.getBoundingClientRect().width>0},probe);
+              await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+            }
+            async function top(page){
+              await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+              await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+            }
+            const r26=process.env.R25_REVIEW==='true';
             for(const width of [320,360,375,390,480,481,600,700,701,768,900,901,1024,1440,1920]){
               const page=await browser.newPage({viewport:{width,height:width===1440?768:900}});
               const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -318,6 +329,7 @@ jobs:
               assert(await page.locator('.village-spot').first().evaluate(e=>getComputedStyle(e).position==='absolute'),'Hotspot CSS not applied');
               assert(await page.locator('.village-spot span').first().evaluate(e=>{const r=e.getBoundingClientRect();return r.width>=8&&r.width<=11&&r.height>=8&&r.height<=11&&(innerWidth<=760?Number(getComputedStyle(e).opacity)===0:Number(getComputedStyle(e).opacity)<=.7)&&getComputedStyle(e).backgroundColor!=='rgba(0, 0, 0, 0)'}),'Hotspot marker invisible');
               assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Horizontal page overflow at initial load');
+              if(r26&&width<=760)await reveal(page,'#about','#about .phrase');
               assert(await page.locator('#about .phrase').evaluateAll(nodes=>nodes.length===2&&nodes.every(n=>getComputedStyle(n).whiteSpace==='nowrap'&&n.getBoundingClientRect().width<=n.parentElement.clientWidth)),'Japanese phrase wrapping regression');
               assert.equal(await page.locator('#about').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
               assert.equal(await page.locator('#session').evaluate(e=>getComputedStyle(e).display),width<=900?'block':'grid');
@@ -325,6 +337,7 @@ jobs:
               assert.equal(await page.locator('.next-event strong').textContent(),'12.06');
               assert.equal(await page.locator('.next-event a').getAttribute('href'),'#tsukurite-circus');
               assert(await page.locator('.next-event').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.village-scene').getBoundingClientRect().top),'Next appearance needs to be visible before the hero artwork');
+              if(r26&&width<=760)await reveal(page,'#events','#tsukurite-circus .market-title-edition');
               const market=page.locator('#tsukurite-circus');
               assert.equal(await market.count(),1);
               assert.equal(await market.locator('time').getAttribute('datetime'),'2026-12-06');
@@ -352,6 +365,7 @@ jobs:
               assert.equal(await page.locator('#events .event-feature h3').getAttribute('lang'),'en');
               assert(await page.locator('#events .event-feature h3').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
               assert(await market.evaluate(n=>n.getBoundingClientRect().bottom<=document.querySelector('#events .event-feature').getBoundingClientRect().top+1));
+              if(r26&&width<=760)await top(page);
               assert.equal(await page.locator('.festival-pass a').count(),3);
               assert.equal(await page.locator('.irish-details,.village-index').count(),0);
               const spots=page.locator('.village-spot'),tip=page.locator('#village-tooltip');
@@ -773,6 +787,7 @@ jobs:
                 assert(await phone.locator('[data-furniture]').evaluateAll(ns=>ns.every(i=>i.naturalWidth===1672)));
                 await phone.close();
               }
+              if(r26&&width<=760)await reveal(page,'#join','#join .join-intro p');
               assert.equal(await page.locator('#join .join-intro p').count(),2);
               assert.match(await page.locator('#join .join-intro').innerText(),/このサイトや公式SNS/);
               assert.match(await page.locator('#join .join-intro').innerText(),/聴くだけの参加も歓迎/);
@@ -882,7 +897,22 @@ jobs:
                   }
                 }
               }
+              if(r26&&width<=760){
+                // Retain the same overflow predicate on every original element, grouped by actual rendered section.
+                const selector='h1,h2,h3,#about p,.community-cta';
+                const sections=['about','session','events','gallery','join'];
+                let checked=0;
+                for(const id of sections){
+                  await reveal(page,'#'+id,'#'+id+' h2');
+                  const result=await page.locator(selector).evaluateAll((ns,id)=>{const selected=ns.filter(n=>n.closest('#'+id));return {count:selected.length,ok:selected.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')}},id);
+                  assert(result.ok,'Text overflow regression in '+id);checked+=result.count;
+                }
+                const rest=await page.locator(selector).evaluateAll((ns,ids)=>{const selected=ns.filter(n=>!ids.some(id=>n.closest('#'+id)));return {count:selected.length,ok:selected.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')}},sections);
+                assert(rest.ok,'Text overflow regression outside deferred sections');checked+=rest.count;
+                assert.equal(checked,await page.locator(selector).count(),'No overflow checks omitted');
+              }else{
               assert(await page.locator('h1,h2,h3,#about p,.community-cta').evaluateAll(nodes=>nodes.every(n=>n.scrollWidth<=n.clientWidth+2||getComputedStyle(n).display==='inline')),'Text overflow regression');
+              }
               assert.equal(await page.locator('link[rel="icon"]').getAttribute('href'),'favicon.svg');
               const favicon=await page.request.get('http://localhost:8765/favicon.svg');
               assert.equal(favicon.status(),200);
@@ -913,6 +943,7 @@ jobs:
               await line.scrollIntoViewIfNeeded();
               assert(await line.isVisible());
               assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+              if(r26&&width<=760)await reveal(page,'#events','#tsukurite-circus .market-title-edition');
               assert(await page.locator('.event-poster img').evaluate(async i=>{i.loading='eager';await i.decode();return i.naturalWidth>0}));
               await page.locator('#gallery').scrollIntoViewIfNeeded();
               await page.locator('#gallery img').evaluateAll(imgs=>Promise.all(imgs.map(i=>{i.loading='eager';return i.decode()})));
@@ -948,6 +979,7 @@ jobs:
               assert(await introPhrase.evaluate(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return getComputedStyle(e).whiteSpace==='nowrap'&&r.left>=p.left-1&&r.right<=p.right+1}),'v24 intro phrase must remain whole without overflow');
               assert.equal(await introPhrase.locator('..').innerText(),'セッションやイベントでのひとこま。');
               assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
+              if(r26&&width<=760)await reveal(page,'#session','#session .session-visual figcaption');
               assert.match(await page.locator('#session .session-visual figcaption').innerText(),/2024\.05\.07・セッション映像より/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
               assert.equal(await page.locator('#session .session-visual img').count(),1);
@@ -1000,6 +1032,7 @@ jobs:
             await calendarPage.goto('http://localhost:8765/');
             assert.equal(await calendarPage.locator('.next-event').getAttribute('data-event-state'),'market-1206');
             assert.equal(await calendarPage.locator('.next-event .eyebrow').innerText(),'次回出演');
+            if(r26)await reveal(calendarPage,'#events','#events h2');
             assert.equal(await calendarPage.locator('#past-events').isVisible(),false);
             async function at(instant,id,past,ended,label){
               await calendarPage.clock.setFixedTime(new Date(instant));
@@ -1007,6 +1040,7 @@ jobs:
               assert.equal(await calendarPage.locator('.next-event').getAttribute('data-event-state'),id);
               assert.equal(await calendarPage.locator('.next-event .eyebrow').innerText(),label);
               assert.deepEqual(await calendarPage.locator('#past-events > article,#past-events > .event-feature').evaluateAll(ns=>ns.map(n=>n.id)),past);
+              if(r26)await reveal(calendarPage,'#events','#events h2');
               assert.equal(await calendarPage.locator('.event-ended:visible').count(),ended);
               assert.equal(await calendarPage.locator('#event-empty').isVisible(),id==='none');
               assert(await calendarPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
