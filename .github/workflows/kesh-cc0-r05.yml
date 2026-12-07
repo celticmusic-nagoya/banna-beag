@@ -1,0 +1,43 @@
+name: Kesh CC0 session unison R05
+on:
+  push:
+    branches: [review/kesh-cc0-r05]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  render:
+    if: github.repository == 'celticmusic-nagoya/banna-beag' && github.ref == 'refs/heads/review/kesh-cc0-r05'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Restore exact R02 drum and render R05 from real CC0 samples
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p base
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16058282883/zip" > /tmp/r02.zip
+          echo 'bafea166608c8307c73c317c10c3a060e0f852816226c11f12cb5eeeb148fb72  /tmp/r02.zip' | sha256sum -c -
+          unzip -tq /tmp/r02.zip
+          unzip -q /tmp/r02.zip -d base
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          python3 -m pip install --user numpy==2.2.6 scipy==1.15.3
+          python3 scripts/bgm-cc0/render_kesh_r05.py evidence base/frame-drum.wav
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kesh-cc0-r05
+          path: |
+            evidence/*.wav
+            evidence/*.ogg
+            evidence/*.mp3
+            evidence/report.json
+            evidence/accordion/transport.json
+            evidence/accordion/LICENSE.txt
+            evidence/violin/transport.json
+            evidence/violin/LICENSE
+          if-no-files-found: error
