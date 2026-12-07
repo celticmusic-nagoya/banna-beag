@@ -14,6 +14,8 @@ jobs:
           persist-credentials: false
       - name: Use existing public CC0 source pins and sample rendering
         run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          ffmpeg -version | head -n 1
           python3 -m pip install --user numpy==2.2.6 scipy==1.15.3
           python3 scripts/bgm-cc0/render_kesh.py evidence
       - uses: actions/upload-artifact@v4
