@@ -1,0 +1,82 @@
+name: Curragh exact candidate full regression
+on:
+  push:
+    branches: [review/curragh-session-regression]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  regression:
+    if: github.repository == 'celticmusic-nagoya/banna-beag' && github.ref == 'refs/heads/review/curragh-session-regression'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      R25_REVIEW: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 607cda4cd32750750c46f313dabe07647a77089f
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reconstruct exact previously tested candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "607cda4cd32750750c46f313dabe07647a77089f"
+          mkdir -p release candidate screenshots
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16049802590/zip" > /tmp/base.zip
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16057708825/zip" > /tmp/candidate.zip
+          printf '%s\n' '58845bde93d069c5016775ac6976e73700b1a2a7c2b1b42f28a71555843341c6  /tmp/base.zip' '0ff9ab514e2cf038058f8e49f3050261dc2da3287e5a3cf8b75c5d5013d40ead  /tmp/candidate.zip' | sha256sum -c -
+          unzip -tq /tmp/base.zip
+          unzip -tq /tmp/candidate.zip
+          unzip -q /tmp/base.zip -d release
+          unzip -q /tmp/candidate.zip -d candidate
+          python3 - <<'PY'
+          import hashlib,json,shutil
+          from pathlib import Path
+          r=Path('release')
+          sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          def verify():
+              d={n:h for h,n in (l.split('  ',1) for l in (r/'SHA256SUMS.txt').read_text().splitlines())}
+              assert len(d)==106
+              assert {str(p.relative_to(r)) for p in r.rglob('*') if p.is_file()}==set(d)|{'SHA256SUMS.txt'}
+              assert all(sha(r/n)==h for n,h in d.items())
+              return d
+          assert sha(r/'SHA256SUMS.txt')=='57ab69d17297d54038bb75ccd2616c682f4d08849a1c5855c8a914fe0948e82c'
+          old=verify()
+          for n,h in [('index.html','876c1649965f243f6cc176eff10f6f3e4497da3862870570b5ad8dd91da9678f'),('layered-release-manifest.json','ceb380bed7170da942b274f1fa3cd8f1a1f89b2b783a7e3c68407eb424046d10'),('SHA256SUMS.txt','374e4266ead050f778641de924e8bbf8bfe53f542109782cf3591229c5442ba0')]:
+              p=Path('candidate/release')/n
+              assert sha(p)==h
+              shutil.copyfile(p,r/n)
+          new=verify()
+          assert {n for n in old if old[n]!=new[n]}=={'index.html','layered-release-manifest.json'}
+          print('EXACT_CURRAGH_CANDIDATE_106_PASS')
+          s=Path('.github/workflows/browser-qa.yml').read_text()
+          marker="          node <<'JS'\n          const {chromium}"
+          start=s.index(marker)+len("          node <<'JS'\n")
+          end=s.index("\n          JS\n",start)
+          lines=s[start:end].splitlines()
+          assert all(x.startswith('          ') or not x for x in lines)
+          Path('regression.cjs').write_text('\n'.join(x[10:] for x in lines)+'\n')
+          PY
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Run unchanged full production browser assertions on exact candidate
+        run: |
+          python3 -m http.server 8765 --directory release &
+          for i in 1 2 3 4 5; do curl -fsS http://127.0.0.1:8765/ -o /dev/null && break; sleep 1; done
+          node regression.cjs
+      - name: Reverify release hashes after browser QA
+        run: |
+          cd release
+          echo '374e4266ead050f778641de924e8bbf8bfe53f542109782cf3591229c5442ba0  SHA256SUMS.txt' | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: curragh-full-regression
+          path: screenshots/
+          if-no-files-found: error
