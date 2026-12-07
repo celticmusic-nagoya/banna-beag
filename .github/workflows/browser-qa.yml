@@ -286,10 +286,11 @@ jobs:
           assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
           print('DANCER_R02_APPROVED_RELEASE_MATCH: all 101 reviewed non-manifest files exact; R04 originals protected')
           PY
-      - name: Build exact approved R25 release
+      - name: Build exact approved R25 and R26 release
         if: env.R25_REVIEW == 'true'
         run: |
           python3 scripts/review_dancer_r25.py release
+          python3 scripts/adopt_r26_performance.py release
           cp release/index.html release/layered-release-manifest.json .
           cp release/assets/*r25.webp assets/
       - run: npm install --no-save playwright@1.51.1
@@ -1077,10 +1078,10 @@ jobs:
           assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
           print('DANCER_R02_APPROVED_RELEASE_MATCH: all 101 reviewed non-manifest files exact; R04 originals protected')
           PY
-      - name: Reverify exact R25 review release after browser tests
+      - name: Reverify exact approved R26 release after browser tests
         if: env.R25_REVIEW == 'true'
         run: |
-          python3 scripts/review_dancer_r25.py release --verify
+          python3 scripts/adopt_r26_performance.py release --verify
           cmp index.html release/index.html
           cmp layered-release-manifest.json release/layered-release-manifest.json
           for file in review-inputs/*r25.webp; do cmp "assets/${file##*/}" "release/assets/${file##*/}"; done
