@@ -1,4 +1,4 @@
-"""Review-only R25 release builder. Never deploy; exact approved R02 baseline required."""
+"""R25 release builder. Exact R02 baseline and reviewed R25 bytes required; approved provenance only on authorized branch/main."""
 from pathlib import Path
 import hashlib,json,os,re,shutil,sys
 from PIL import Image
@@ -20,10 +20,18 @@ def checks(r):
     assert {str(p.relative_to(r)) for p in r.rglob('*') if p.is_file()}==set(d)|{'SHA256SUMS.txt'}
     return d
 
-def validate(r):
-    assert sha(r/'SHA256SUMS.txt')==FINAL_SUMS
+ADOPTION_SHA='c3b3cd3c6c5508b7fd3dc92f9109c9f90e7cffdb0f2ac07e23e8e0f30a3d7d36'
+APPROVED_MANIFEST='81dfdcc2bba92c085e81d731931150839cbd2d161efa446bad89c5c332978bc4'
+APPROVED_SUMS='9b1c9276da48e2febdc9bc752b387ab005665bc8652951c14f8dcaf65535f644'
+def adoption():
+    path=Path('scripts/dancer_r25_adoption.json')
+    assert sha(path)==ADOPTION_SHA, 'R25 adoption record mismatch'
+    return json.loads(path.read_text())
+
+def validate(r,approved=False):
+    assert sha(r/'SHA256SUMS.txt')==(APPROVED_SUMS if approved else FINAL_SUMS)
     d=checks(r);assert len(d)==106
-    assert d['index.html']==FINAL_INDEX and d['layered-release-manifest.json']==FINAL_MANIFEST
+    assert d['index.html']==FINAL_INDEX and d['layered-release-manifest.json']==(APPROVED_MANIFEST if approved else FINAL_MANIFEST)
     for n,meta in ASSETS.items():
         assert d['assets/'+n]==meta['sha256'] and (r/'assets'/n).stat().st_size==meta['bytes']
     with Image.open(r/'assets/village-character-dancer-r25.webp') as im:
@@ -37,12 +45,19 @@ def validate(r):
                 with Image.open(r/'assets/village-still-dancer-r25.webp') as still:s=np.asarray(still.convert('RGBA'))
                 assert np.array_equal(a,s[:,:,3]) and np.array_equal(ar[a>0],s[a>0])
         assert sum(ts)==3060
-    print('R25_EXACT_REVIEW_RELEASE: 106 checksums; 34 frames; 3060ms; still matches first frame')
+    if approved:
+        m=json.loads((r/'layered-release-manifest.json').read_text())
+        assert m['dancer_r25_review']['status']=='approved' and m['dancer_r25_review']['adoption']==adoption()
+    print('R25_EXACT_'+('APPROVED' if approved else 'REVIEW')+'_RELEASE: 106 checksums; 34 frames; 3060ms; still matches first frame')
 
 def main():
-    assert os.environ.get('GITHUB_EVENT_NAME')=='pull_request' and os.environ.get('GITHUB_HEAD_REF')=='review/dancer-r25' and os.environ.get('GITHUB_BASE_REF')=='main', 'R25 review only'
+    event=os.environ.get('GITHUB_EVENT_NAME')
+    review=event=='pull_request' and os.environ.get('GITHUB_HEAD_REF')=='review/dancer-r25' and os.environ.get('GITHUB_BASE_REF')=='main'
+    main=event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main'
+    assert review or main, 'R25 unauthorized build context'
+    record=adoption()
     r=Path(sys.argv[1]) if len(sys.argv)>1 else Path('release')
-    if '--verify' in sys.argv:validate(r);return
+    if '--verify' in sys.argv:validate(r,approved=True);return
     assert sha(r/'SHA256SUMS.txt')==BASE_SUMS, 'Approved baseline SHA256SUMS differs'
     old=checks(r);assert len(old)==102
     for n,meta in ASSETS.items():
@@ -65,4 +80,9 @@ def main():
     d={str(p.relative_to(r)):sha(p) for p in r.rglob('*') if p.is_file() and p.name!='SHA256SUMS.txt'}
     (r/'SHA256SUMS.txt').write_text(''.join(f'{d[k]}  {k}\n' for k in sorted(d)))
     validate(r)
+    m['dancer_r25_review']=dict(REVIEW,status='approved',adoption=record)
+    mp.write_text(json.dumps(m,ensure_ascii=False,indent=2)+'\n')
+    d['layered-release-manifest.json']=sha(mp)
+    (r/'SHA256SUMS.txt').write_text(''.join(f'{d[k]}  {k}\n' for k in sorted(d)))
+    validate(r,approved=True)
 if __name__=='__main__':main()

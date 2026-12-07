@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      R25_REVIEW: ${{ github.event_name == 'pull_request' && github.head_ref == 'review/dancer-r25' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository }}
+      R25_REVIEW: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/dancer-r25' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
     steps:
       - uses: actions/checkout@v4
       - name: Test verified publishing policy without deployment
@@ -286,7 +286,7 @@ jobs:
           assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
           print('DANCER_R02_APPROVED_RELEASE_MATCH: all 101 reviewed non-manifest files exact; R04 originals protected')
           PY
-      - name: Build exact R25 candidate for review only
+      - name: Build exact approved R25 release
         if: env.R25_REVIEW == 'true'
         run: |
           python3 scripts/review_dancer_r25.py release
