@@ -1,0 +1,60 @@
+{
+  "base_main": "607cda4cd32750750c46f313dabe07647a77089f",
+  "source": "docs/village-adoption.json and approved browser QA village character keys",
+  "rule": "All 8 village instruments mandatory; melody voices full score unison, no alternating leads. Clapping supplementary, dancer optional footwork only, stout not an instrument. No substitute counts as original instrument.",
+  "instruments": [
+    {
+      "key": "fiddle",
+      "role": "unison",
+      "status": "verified CC0 violin sample; listening pending"
+    },
+    {
+      "key": "accordion",
+      "role": "unison",
+      "status": "verified CC0 button accordion"
+    },
+    {
+      "key": "whistle",
+      "role": "unison",
+      "status": "CC0 candidate cernoel 394741/394739, original bytes not acquired"
+    },
+    {
+      "key": "flute",
+      "role": "unison",
+      "status": "Irish wooden flute CC0 exact source not qualified"
+    },
+    {
+      "key": "concertina",
+      "role": "unison",
+      "status": "Anglo concertina CC0 exact source not qualified"
+    },
+    {
+      "key": "harp",
+      "role": "idiomatic plucked accompaniment or unison",
+      "status": "VCSL Folk Harp sample acquisition in qualification, exact provenance and pitch pending"
+    },
+    {
+      "key": "bouzouki",
+      "role": "rhythmic chord accompaniment",
+      "status": "CC0 Irish bouzouki source not qualified"
+    },
+    {
+      "key": "bodhran",
+      "role": "rhythm",
+      "status": "Teh_Bucket Freesound 521586 CC0 original login required; generic R02 frame drum not counted"
+    }
+  ],
+  "supplemental": [
+    {
+      "key": "clap",
+      "role": "optional rhythm",
+      "status": "VCSL SoloClap v1-v4 acquisition in qualification"
+    }
+  ],
+  "sources": {
+    "harp": "https://github.com/sgossner/VCSL/tree/c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+    "whistle": "https://freesound.org/people/cernoel/sounds/394741/",
+    "bodhran": "https://freesound.org/people/Teh_Bucket/sounds/521586/"
+  },
+  "acceptance": "8/8 independent real instrument stem coverage, source licenses and SHA, unison QA for melody, musical listening, no formal adoption or publish before approval"
+}

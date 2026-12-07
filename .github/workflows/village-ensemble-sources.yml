@@ -1,0 +1,26 @@
+name: Village ensemble CC0 source qualification
+on:
+  push:
+    branches: [review/village-ensemble-sources]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository == 'celticmusic-nagoya/banna-beag' && github.ref == 'refs/heads/review/village-ensemble-sources'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Validate exact public harp and handclap samples
+        run: |
+          if ! command -v ffmpeg >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y ffmpeg; fi
+          python3 -m pip install --user numpy==2.2.6
+          python3 scripts/bgm-cc0/stage_village_samples.py evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: village-harp-clap-sources
+          path: evidence/
+          if-no-files-found: error
