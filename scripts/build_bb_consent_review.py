@@ -7,8 +7,8 @@ src=Path('seo-work/candidate')
 dst=Path('seo-work/consent-prototype')
 assert not dst.exists()
 def sha(p): return hashlib.sha256(p.read_bytes()).hexdigest()
-assert sha(src/'index.html')=='d2d617a0109a8b78780a57f4757b1d8e9a1c96048ddfca4b87f7b5a3d7b1abdd'
-assert sha(src/'SHA256SUMS.txt')=='ea366c31af31cfb9b9af8940f1135e8d1d412142035c0e758210582ef7cb0636'
+assert sha(src/'index.html')=='06935f914c46f3414adcd378cbb786f762c3df22dbc791f0f8f8901a0b5f6452'
+assert sha(src/'SHA256SUMS.txt')=='290808c998fe6bd9a6944a731420f61d8ab2fe690bedfa9ba2951b4339f73638'
 shutil.copytree(src,dst)
 h=(dst/'index.html').read_text()
 panel='''<section id="bb-review-consent" aria-labelledby="bb-consent-heading" style="max-width:720px;margin:1.5rem auto;padding:1rem;background:#f6f0e3;color:#263e30;border:1px solid #a5ad9a;border-radius:8px;text-align:left;box-sizing:border-box;line-height:1.6">
@@ -34,5 +34,5 @@ h=h.replace('</body>','<script>'+core+'\n'+ui+'</script></body>')
 (dst/'index.html').write_text(h)
 # Deliberate invalidation: a prototype must never masquerade as a release.
 (dst/'SHA256SUMS.txt').write_text('REVIEW PROTOTYPE ONLY - NOT A RELEASE\n')
-assert sha(src/'index.html')=='d2d617a0109a8b78780a57f4757b1d8e9a1c96048ddfca4b87f7b5a3d7b1abdd'
+assert sha(src/'index.html')=='06935f914c46f3414adcd378cbb786f762c3df22dbc791f0f8f8901a0b5f6452'
 print('prototype created; original SEO candidate unchanged')

@@ -47,8 +47,8 @@ jobs:
           import json,hashlib
           from pathlib import Path
           d=json.loads(Path('seo-work/generator.json').read_text())
-          assert d['candidate_index_sha256']=='d2d617a0109a8b78780a57f4757b1d8e9a1c96048ddfca4b87f7b5a3d7b1abdd'
-          assert d['candidate_sums_sha256']=='ea366c31af31cfb9b9af8940f1135e8d1d412142035c0e758210582ef7cb0636'
+          assert d['candidate_index_sha256']=='06935f914c46f3414adcd378cbb786f762c3df22dbc791f0f8f8901a0b5f6452'
+          assert d['candidate_sums_sha256']=='290808c998fe6bd9a6944a731420f61d8ab2fe690bedfa9ba2951b4339f73638'
           assert d['unchanged_files']==105
           a,b=map(Path,['seo-work/baseline','seo-work/candidate'])
           assert {p.relative_to(a).as_posix() for p in a.rglob('*') if p.is_file()}=={p.relative_to(b).as_posix() for p in b.rglob('*') if p.is_file()}

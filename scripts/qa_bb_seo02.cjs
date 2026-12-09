@@ -52,9 +52,9 @@ async function snapshot(page) {
        assert.equal(y.ogTitle,y.title);
        assert.match(y.description,/初心者も聴くだけの参加も歓迎/);
        assert.equal(y.lead,x.lead);
-       assert.equal(y.intro,'アイリッシュセッションは、楽器を持ち寄り、アイルランドの伝統曲を一緒に奏でる場です。曲の進め方や伴奏の入り方には、セッションごとの慣習があります。');
-       assert.deepEqual(await b.page.locator('#session .columns article h3').allTextContents(),['セッションごとの慣習','Banna Beagのセッション']);
-       assert.deepEqual(await b.page.locator('#session .columns article p').allTextContents(),['ギターやバウロンなどは、それぞれ一人ずつの演奏が好まれる場もあります。初めて訪れるセッションでは、その場の進め方を確かめてみましょう。','お互いの音を聴き合いながら、経験や楽器にかかわらず気軽に音楽を楽しめる場をつくりたい。Banna Beagはそんな思いから生まれました。初心者も、聴くだけの方も歓迎です。']);
+       assert.equal(y.intro,'アイリッシュセッションは、楽器を持ち寄り、アイルランドの伝統曲を一緒に奏でる場です。曲の進め方や演奏のスタイルには、セッションごとの慣習があります。');
+       assert.deepEqual(await b.page.locator('#session .columns article h3').allTextContents(),['セッションごとの慣習','楽器も、経験も、自由に。']);
+       assert.deepEqual(await b.page.locator('#session .columns article p').allTextContents(),['ギターやバウロンなどの伴奏楽器は、一人ずつの演奏が好まれる場もあります。初めて訪れるセッションでは、その場の慣習を知ることも大切です。','Banna Beagでは、楽器の種類や人数に制限を設けていません。ギターが何本集まっても、アイリッシュ音楽では馴染みのない楽器でも歓迎します。','お互いの音を聴き合いながら、誰もが気軽に音楽を楽しめる場所を。そんな思いからBanna Beagは生まれました。']);
        assert(y.overflow<=Math.max(1,x.overflow),width+' overflow '+y.overflow);
        assert.equal(y.event,'meieki-1224');assert(y.archived);
        if(capture.has(width)){
