@@ -956,7 +956,13 @@ jobs:
               }
               assert(await page.evaluate(async()=>{const i=new Image();i.src='assets/hero-session-mobile.webp';await i.decode();return i.naturalWidth>0}));
               for(const id of ['about','session','events','join'])assert.equal(await page.locator('#'+id).count(),1);
-              assert.equal(await page.locator('time').count(),3);
+              assert.equal(await page.locator('time:not(#curragh-monthly time)').count(),3);
+              if(process.env.R28_MONTHLY==='true'){
+                assert.equal(await page.locator('time').count(),4);
+                assert.equal(await page.locator('#curragh-monthly time').getAttribute('datetime'),'2026-12-09T19:00:00+09:00');
+              }else{
+                assert.equal(await page.locator('time').count(),3);
+              }
               const line=page.locator('#join .community-cta');
               assert.equal(await line.count(),1);
               assert.equal(await line.getAttribute('href'),'https://line.me/ti/g2/w4f70aZwdCtmUFRIo81Z3ZS6LD4WxnLw9zzJ0Q?utm_source=invitation&utm_medium=link_copy&utm_campaign=default');
