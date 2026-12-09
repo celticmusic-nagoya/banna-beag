@@ -1,0 +1,93 @@
+name: BB SEO candidate QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/review_bb_seo01.py'
+      - 'scripts/qa_bb_seo02.cjs'
+      - '.github/workflows/bb-seo-review.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: bb-seo-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    if: github.head_ref == 'review/bb-seo-01' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          run-id: 47797940464
+          github-token: ${{ github.token }}
+          path: seo-work/baseline
+      - name: Verify pinned R26 and generate isolated candidate
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          r=Path('seo-work/baseline')
+          with zipfile.ZipFile('seo-work/baseline.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(r.rglob('*')):
+                  if p.is_file(): z.write(p,p.relative_to(r).as_posix())
+          PY
+          python3 scripts/review_bb_seo01.py seo-work/baseline.zip seo-work/candidate | tee seo-work/generator.json
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          d=json.loads(Path('seo-work/generator.json').read_text())
+          assert d['candidate_index_sha256']=='028968190052e7d20342fd8a191810e83b190427988a0d12c2cb3d0c1267489c'
+          assert d['candidate_sums_sha256']=='51740260e45f1c6d5b0468a4a77462a6d11c4baf3dff247b0071e943bd2955e4'
+          assert d['unchanged_files']==105
+          a,b=map(Path,['seo-work/baseline','seo-work/candidate'])
+          assert {p.relative_to(a).as_posix() for p in a.rglob('*') if p.is_file()}=={p.relative_to(b).as_posix() for p in b.rglob('*') if p.is_file()}
+          assert {p.relative_to(a).as_posix() for p in a.rglob('*') if p.is_file() and p.read_bytes()!=(b/p.relative_to(a)).read_bytes()}=={'index.html','SHA256SUMS.txt'}
+          PY
+          (cd seo-work/baseline && sha256sum -c SHA256SUMS.txt)
+          (cd seo-work/candidate && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Candidate browser regression
+        run: |
+          mkdir -p seo-work/evidence
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory seo-work > seo-work/evidence/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/candidate/ -o /dev/null && break; sleep 1; done
+          node scripts/qa_bb_seo02.cjs
+      - name: Three cold mobile Lighthouse samples on candidate
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory seo-work/candidate > seo-work/evidence/lighthouse-server.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8766/ -o /dev/null && break; sleep 1; done
+          for i in 1 2 3; do
+            npx --yes lighthouse@12.6.0 http://127.0.0.1:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="seo-work/evidence/lh-$i.json" --only-categories=performance,accessibility,best-practices,seo
+          done
+          python3 - <<'PY'
+          import json,statistics,hashlib
+          from pathlib import Path
+          r=Path('seo-work/evidence')
+          samples=[{k:round(v['score']*100) for k,v in json.loads((r/f'lh-{i}.json').read_text())['categories'].items()} for i in (1,2,3)]
+          result={'candidate_sums_sha256':hashlib.sha256(Path('seo-work/candidate/SHA256SUMS.txt').read_bytes()).hexdigest(),'samples':samples,'median_performance':statistics.median(s['performance'] for s in samples)}
+          (r/'lighthouse-summary.json').write_text(json.dumps(result,indent=2))
+          print(result)
+          assert result['median_performance']>=90
+          assert all(s[k]>=95 for s in samples for k in ('accessibility','best-practices','seo'))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bb-seo-review-evidence
+          path: |
+            seo-work/generator.json
+            seo-work/evidence/
+          if-no-files-found: warn
+          retention-days: 7
