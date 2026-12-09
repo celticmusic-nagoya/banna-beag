@@ -52,9 +52,11 @@ async function snapshot(page) {
        assert.equal(y.ogTitle,y.title);
        assert.match(y.description,/初心者も聴くだけの参加も歓迎/);
        assert.equal(y.lead,x.lead);
+       assert.deepEqual(await b.page.locator('#about > p').allTextContents(),['01 / WHO WE ARE','Banna Beagは、名古屋のアイリッシュ音楽コミュニティです。','楽器や経験を問わず、誰もがアイリッシュ音楽を楽しめる場をつくっています。','An Irish traditional music community in Nagoya, Japan, welcoming all instruments and experience levels.','公園や屋内でセッションを開き、地域のイベントやマルシェでも演奏しています。']);
+       assert.deepEqual(await b.page.locator('#join .join-intro p').allTextContents(),['セッションの日程や活動の情報は、このサイトや公式SNSでご確認いただけます。','どんな楽器でも、初めての方でも歓迎です。演奏せず、音楽を聴くだけの参加もどうぞ。']);
        assert.equal(y.intro,'アイリッシュセッションは、楽器を持ち寄り、アイルランドの伝統曲を一緒に奏でる場です。曲の進め方や演奏のスタイルには、セッションごとの慣習があります。');
        assert.deepEqual(await b.page.locator('#session .columns article h3').allTextContents(),['セッションごとの慣習','楽器も、経験も、自由に。']);
-       assert.deepEqual(await b.page.locator('#session .columns article p').allTextContents(),['ギターやバウロンなどの伴奏楽器は、一人ずつの演奏が好まれる場もあります。初めて訪れるセッションでは、その場の慣習を知ることも大切です。','Banna Beagでは、楽器の種類や人数に制限を設けていません。ギターが何本集まっても、アイリッシュ音楽では馴染みのない楽器でも歓迎します。','お互いの音を聴き合いながら、誰もが気軽に音楽を楽しめる場所を。そんな思いからBanna Beagは生まれました。']);
+       assert.deepEqual(await b.page.locator('#session .columns article p').allTextContents(),['ギターやバウロンなどの伴奏楽器は、一人ずつの演奏が好まれる場もあります。初めて訪れるセッションでは、その場の慣習を知ることも大切です。','Banna Beagでは、楽器の種類や、同じ楽器を演奏する人数に制限を設けていません。ギターが何本集まっても、アイリッシュ音楽では馴染みのない楽器でも歓迎します。','お互いの音を聴き合いながら、誰もが気軽に音楽を楽しめる場所を。そんな思いからBanna Beagは生まれました。']);
        assert(y.overflow<=Math.max(1,x.overflow),width+' overflow '+y.overflow);
        assert.equal(y.event,'meieki-1224');assert(y.archived);
        if(capture.has(width)){
@@ -67,6 +69,10 @@ async function snapshot(page) {
            await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
            await p.screenshot({path:out+'/'+label+'-'+width+'-session.png',animations:'disabled'});
            await p.locator('#session .columns').screenshot({path:out+'/'+label+'-'+width+'-session-columns.png',animations:'disabled'});
+           await p.locator('#about').scrollIntoViewIfNeeded();
+           await p.locator('#about figure img').evaluate(i=>i.decode());
+           await p.locator('#about').screenshot({path:out+'/'+label+'-'+width+'-about.png',animations:'disabled'});
+           await p.locator('#join').screenshot({path:out+'/'+label+'-'+width+'-join.png',animations:'disabled'});
          }
        }
        for(const p of [a.page,b.page]){
