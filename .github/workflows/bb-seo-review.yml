@@ -5,6 +5,8 @@ on:
     paths:
       - 'scripts/review_bb_seo01.py'
       - 'scripts/qa_bb_seo02.cjs'
+      - 'scripts/bb_analytics_core.cjs'
+      - 'scripts/test_bb_analytics_core.cjs'
       - '.github/workflows/bb-seo-review.yml'
 permissions:
   contents: read
@@ -42,8 +44,8 @@ jobs:
           import json,hashlib
           from pathlib import Path
           d=json.loads(Path('seo-work/generator.json').read_text())
-          assert d['candidate_index_sha256']=='028968190052e7d20342fd8a191810e83b190427988a0d12c2cb3d0c1267489c'
-          assert d['candidate_sums_sha256']=='51740260e45f1c6d5b0468a4a77462a6d11c4baf3dff247b0071e943bd2955e4'
+          assert d['candidate_index_sha256']=='565e34db8293581e444ec2b635785c7bd736351f04126422623d13a254f7f678'
+          assert d['candidate_sums_sha256']=='94686df92a60ff36113657ccbe1e61ec2fca781b45e48e107b62b07ee563ff3d'
           assert d['unchanged_files']==105
           a,b=map(Path,['seo-work/baseline','seo-work/candidate'])
           assert {p.relative_to(a).as_posix() for p in a.rglob('*') if p.is_file()}=={p.relative_to(b).as_posix() for p in b.rglob('*') if p.is_file()}
@@ -54,6 +56,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Offline consent and event contract tests (no Google connection)
+        run: |
+          mkdir -p seo-work/evidence
+          node --test scripts/test_bb_analytics_core.cjs | tee seo-work/evidence/analytics-unit.tap
       - run: npm install --no-save playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - name: Candidate browser regression

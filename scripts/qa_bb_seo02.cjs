@@ -51,14 +51,15 @@ async function snapshot(page) {
        assert.equal(y.title,'Banna Beag | 名古屋のアイリッシュ音楽サークル・セッション');
        assert.equal(y.ogTitle,y.title);
        assert.match(y.description,/初心者も聴くだけの参加も歓迎/);
-       assert.equal(y.lead,'名古屋のアイリッシュ音楽コミュニティ');
-       assert.match(y.intro,/名古屋で一緒に/);
+       assert.equal(y.lead,x.lead);
+       assert.equal(y.intro,'名古屋で楽器を持ち寄り、みんなで曲を演奏する。それがアイリッシュセッションです。');
        assert(y.overflow<=Math.max(1,x.overflow),width+' overflow '+y.overflow);
        assert.equal(y.event,'meieki-1224');assert(y.archived);
        if(capture.has(width)){
          for(const [label,p] of [['baseline',a.page],['candidate',b.page]]){
            await p.screenshot({path:out+'/'+label+'-'+width+'-hero.png',animations:'disabled'});
-           await p.locator('#session').scrollIntoViewIfNeeded();
+           await p.locator('#session').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}));
+           await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
            await p.screenshot({path:out+'/'+label+'-'+width+'-session.png',animations:'disabled'});
          }
        }

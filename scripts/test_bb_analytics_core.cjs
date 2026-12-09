@@ -1,0 +1,24 @@
+'use strict';
+const test=require('node:test');
+const a=require('node:assert/strict');
+const {createReviewCore}=require('./bb_analytics_core.cjs');
+function setup(){const events=[];return {events,c:createReviewCore(e=>events.push(e))};}
+test('explicit sink required',()=>a.throws(()=>createReviewCore(),TypeError));
+test('unknown is fail closed',()=>{const {c,events}=setup();a.equal(c.status(),'unknown');a.equal(c.emit('view_join'),false);a.deepEqual(events,[]);});
+test('denied prevents any event',()=>{const {c,events}=setup();c.choose('denied');a.equal(c.emit('line_click'),false);a.equal(events.length,0);});
+test('explicit grant and no replay',()=>{const {c,events}=setup();c.emit('view_join');c.choose('granted');a.equal(events.length,0);a.equal(c.emit('view_join'),true);a.equal(events.length,1);});
+test('revoke immediately stops emission',()=>{const {c,events}=setup();c.choose('granted');c.emit('line_click');c.choose('denied');a.equal(c.emit('line_click'),false);a.equal(events.length,1);});
+test('invalid consent rejected',()=>{const {c}=setup();a.throws(()=>c.choose('yes'));a.equal(c.status(),'unknown');});
+test('new instance has no stored grant',()=>{const {c}=setup();c.choose('granted');a.equal(setup().c.status(),'unknown');});
+test('page view dedupe after consent toggle',()=>{const {c,events}=setup();c.choose('granted');a.equal(c.emit('view_session'),true);a.equal(c.emit('view_session'),false);c.choose('denied');c.choose('granted');a.equal(c.emit('view_session'),false);a.equal(events.length,1);});
+test('event IDs and per-ID dedupe',()=>{const {c,events}=setup();c.choose('granted');for(const id of ['market-1206','meieki-1224','meieki-1225']){a.equal(c.emit('view_event',{event_id:id}),true);a.equal(c.emit('view_event',{event_id:id}),false);}a.equal(events.length,3);});
+test('unknown event ID rejected',()=>{const {c}=setup();c.choose('granted');a.equal(c.emit('view_event',{event_id:'https://example.com/?email=x'}),false);});
+test('only allowlisted instruments',()=>{const {c}=setup();c.choose('granted');a.equal(c.emit('instrument_discovery',{instrument:'fiddle'}),true);a.equal(c.emit('instrument_discovery',{instrument:'fiddle'}),false);a.equal(c.emit('instrument_discovery',{instrument:'whistle'}),true);a.equal(c.emit('instrument_discovery',{instrument:'fairy'}),false);});
+test('social and LINE clicks can recur',()=>{const {c,events}=setup();c.choose('granted');for(let i=0;i<2;i++){a.equal(c.emit('social_click',{platform:'instagram'}),true);a.equal(c.emit('line_click'),true);}a.equal(events.length,4);});
+test('no arbitrary URLs or personal data',()=>{const {c,events}=setup();c.choose('granted');a.equal(c.emit('line_click',{url:'https://line.me/abc?secret=x'}),false);a.equal(c.emit('social_click',{platform:'instagram',email:'x@y.test'}),false);a.equal(c.emit('view_join',{page_location:'https://other.test/?id=1'}),false);a.equal(events.length,0);});
+test('fixed canonical, no queries, no fragment',()=>{const {c,events}=setup();c.choose('granted');c.emit('social_click',{platform:'x'});a.deepEqual(events,[{name:'social_click',params:{page_location:'https://celticmusic-nagoya.github.io/banna-beag/',platform:'x'}}]);});
+test('no audio event before feature exists',()=>{const {c}=setup();c.choose('granted');a.equal(c.emit('session_music_play'),false);});
+test('unknown event/prototype keys blocked',()=>{const {c}=setup();c.choose('granted');for(const name of ['constructor','__proto__','toString','purchase','page_view'])a.equal(c.emit(name),false);});
+test('malformed payloads rejected',()=>{const {c}=setup();c.choose('granted');for(const p of [null,[],Object.create(null),{[Symbol('x')]:1},{platform:1}])a.equal(c.emit('social_click',p),false);});
+test('completion once',()=>{const {c,events}=setup();c.choose('granted');a.equal(c.emit('village_complete'),true);a.equal(c.emit('village_complete'),false);a.equal(events.length,1);});
+test('throwing sink fails without duplicate retry',()=>{let n=0;const c=createReviewCore(()=>{n++;throw Error('mock blocked');});c.choose('granted');a.equal(c.emit('view_join'),false);a.equal(c.emit('view_join'),false);a.equal(n,1);});
