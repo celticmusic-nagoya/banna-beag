@@ -96,10 +96,10 @@ jobs:
           cd release
           sha256sum -c SHA256SUMS.txt
           test -s index.html
-      - name: Verify exact director-approved R27 SEO release before deployment
+      - name: Verify exact director-approved R28 monthly release before deployment
         run: |
           cd release
-          printf '%s\n' '5d593036b2eaaeab6d2926f573df0eecc28f6f7d612dbf3b22ec199be301022e  SHA256SUMS.txt' '3c9256cc22bbf287cf55eaf70d2addc0c415fe6b64c5190f4d16295c7c3369ba  layered-release-manifest.json' '80b4205232497b4998b9a5869c11a2ddb4859aa9852a83ea5ec08583b626bf1d  index.html' | sha256sum -c -
+          printf '%s\n' 'baf48e946a8825455aaa37ae0700052d23eb30e7111e0547b832027285ad02ff  SHA256SUMS.txt' '4d298988ec92ae1c11c36b1d67054dea9a51d69c53bde3705b57c17a88960196  layered-release-manifest.json' 'c212cd893a4340b6c718ae25cee4d3838ee8a772eebe296249378c938fb4b200  index.html' | sha256sum -c -
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
