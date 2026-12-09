@@ -798,7 +798,6 @@ jobs:
               assert.match(await page.locator('#join .join-intro').innerText(),/このサイトや公式SNS/);
               if(process.env.R27_SEO==='true'){
                 assert.match(await page.locator('#join .join-intro').innerText(),/どんな楽器でも、初めての方でも歓迎です。演奏せず、音楽を聴くだけの参加もどうぞ。/);
-                assert.match(await page.locator('#session .columns').innerText(),/ギターが何本集まっても/);
                 assert.equal(await page.title(),'Banna Beag | 名古屋のアイリッシュ音楽サークル・セッション');
                 assert.equal(await page.locator('#bb-review-consent').count(),0);
               }else{
@@ -993,6 +992,9 @@ jobs:
               assert.equal(await introPhrase.locator('..').innerText(),'セッションやイベントでのひとこま。');
               assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
               if(r26&&width<=760)await reveal(page,'#session','#session .session-visual figcaption');
+              if(process.env.R27_SEO==='true'){
+                assert.match(await page.locator('#session .columns').innerText(),/ギターが何本集まっても/);
+              }
               assert.match(await page.locator('#session .session-visual figcaption').innerText(),/2024\.05\.07・セッション映像より/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
               assert.equal(await page.locator('#session .session-visual img').count(),1);
