@@ -84,9 +84,24 @@ async function snapshot(page) {
            await p.locator('#join h2').scrollIntoViewIfNeeded();
            await p.waitForFunction(()=>{const e=document.querySelector('#join h2'),r=e.getBoundingClientRect();return e.checkVisibility({contentVisibilityAuto:true})&&r.top>=0&&r.bottom<=innerHeight;});
            await p.screenshot({path:out+'/'+label+'-'+width+'-join-top.png',animations:'disabled'});
-           await p.locator('.community-cta').scrollIntoViewIfNeeded();
-           await p.waitForFunction(()=>{const e=document.querySelector('.community-cta'),r=e.getBoundingClientRect();return e.checkVisibility({contentVisibilityAuto:true})&&r.top>=0&&r.bottom<=innerHeight;});
+           // Explicit centering after deferred layout settles; retry geometry rather than wait on a stale scroll position.
+           const cta=p.locator('.community-cta');
+           let geometry;
+           for(let attempt=0;attempt<5;attempt++){
+             await cta.evaluate(e=>e.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'}));
+             await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+             geometry=await cta.evaluate(e=>{
+               const r=e.getBoundingClientRect(),v=window.visualViewport;
+               const top=v?.offsetTop??0,bottom=top+(v?.height??innerHeight);
+               const x=r.left+r.width/2,y=r.top+r.height/2,hit=document.elementFromPoint(x,y);
+               return {top:r.top,bottom:r.bottom,viewportTop:top,viewportBottom:bottom,scrollY:window.scrollY,visible:e.checkVisibility({contentVisibilityAuto:true}),hit:!!hit&&e.contains(hit),inside:r.top>=top-1&&r.bottom<=bottom+1};
+             });
+             if(geometry.visible&&geometry.hit&&geometry.inside)break;
+           }
+           fs.writeFileSync(out+'/'+label+'-'+width+'-join-geometry.json',JSON.stringify(geometry,null,2));
            await p.screenshot({path:out+'/'+label+'-'+width+'-join-bottom.png',animations:'disabled'});
+           assert(geometry.visible&&geometry.hit&&geometry.inside,label+' '+width+' CTA geometry '+JSON.stringify(geometry));
+           await cta.click({trial:true});
            await revealSection(p,'#join','#join h2');
            await p.locator('#join').screenshot({path:out+'/'+label+'-'+width+'-join.png',animations:'disabled'});
          }
