@@ -52,13 +52,16 @@ async function snapshot(page) {
        assert.equal(y.ogTitle,y.title);
        assert.match(y.description,/初心者も聴くだけの参加も歓迎/);
        assert.equal(y.lead,x.lead);
-       assert.equal(y.intro,'名古屋で楽器を持ち寄り、みんなで曲を演奏する。それがアイリッシュセッションです。');
+       assert.equal(y.intro,'楽器を持ち寄り、アイルランドの伝統曲を一緒に奏でる。そんな気軽な音楽の集いが、アイリッシュセッションです。');
        assert(y.overflow<=Math.max(1,x.overflow),width+' overflow '+y.overflow);
        assert.equal(y.event,'meieki-1224');assert(y.archived);
        if(capture.has(width)){
          for(const [label,p] of [['baseline',a.page],['candidate',b.page]]){
            await p.screenshot({path:out+'/'+label+'-'+width+'-hero.png',animations:'disabled'});
            await p.locator('#session').evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}));
+           // Wait for the lazy activity photo before screenshot, including at desktop widths.
+           await p.waitForFunction(()=>{const i=document.querySelector('#session figure img');return i&&i.complete&&i.naturalWidth>0;});
+           await p.locator('#session figure img').first().evaluate(i=>i.decode());
            await p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
            await p.screenshot({path:out+'/'+label+'-'+width+'-session.png',animations:'disabled'});
          }
