@@ -20,6 +20,11 @@ async function open(browser, version, width, date='2026-12-09T11:40:00+09:00') {
   await page.evaluate(()=>document.fonts.ready);
   return {ctx,page,errors,failed};
 }
+async function revealSection(page, selector, probe) {
+  await page.locator(selector).evaluate(e=>e.scrollIntoView({block:'start',behavior:'instant'}));
+  await page.waitForFunction(s=>{const e=document.querySelector(s);return e&&e.checkVisibility({contentVisibilityAuto:true})&&e.getBoundingClientRect().width>0},probe);
+  await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+}
 async function snapshot(page) {
   return page.evaluate(()=>({
     title:document.title,
@@ -52,7 +57,7 @@ async function snapshot(page) {
        assert.equal(y.ogTitle,y.title);
        assert.match(y.description,/初心者も聴くだけの参加も歓迎/);
        assert.equal(y.lead,x.lead);
-       assert.deepEqual(await b.page.locator('#about > p').allTextContents(),['01 / WHO WE ARE','Banna Beagは、名古屋のアイリッシュ音楽コミュニティです。','楽器や経験を問わず、誰もがアイリッシュ音楽を楽しめる場をつくっています。','An Irish traditional music community in Nagoya, Japan, welcoming all instruments and experience levels.','公園や屋内でセッションを開き、地域のイベントやマルシェでも演奏しています。']);
+       assert.deepEqual(await b.page.locator('#about > p').allTextContents(),['01 / WHO WE ARE','Banna Beagは、名古屋のアイリッシュ音楽コミュニティです。楽器や経験を問わず、誰もがアイリッシュ音楽を楽しめる場をつくっています。','An Irish traditional music community in Nagoya, Japan, welcoming all instruments and experience levels.','公園や屋内でセッションを開き、地域のイベントやマルシェでも演奏しています。']);
        assert.deepEqual(await b.page.locator('#join .join-intro p').allTextContents(),['セッションの日程や活動の情報は、このサイトや公式SNSでご確認いただけます。','どんな楽器でも、初めての方でも歓迎です。演奏せず、音楽を聴くだけの参加もどうぞ。']);
        assert.equal(y.intro,'アイリッシュセッションは、楽器を持ち寄り、アイルランドの伝統曲を一緒に奏でる場です。曲の進め方や演奏のスタイルには、セッションごとの慣習があります。');
        assert.deepEqual(await b.page.locator('#session .columns article h3').allTextContents(),['セッションごとの慣習','楽器も、経験も、自由に。']);
@@ -72,6 +77,17 @@ async function snapshot(page) {
            await p.locator('#about').scrollIntoViewIfNeeded();
            await p.locator('#about figure img').evaluate(i=>i.decode());
            await p.locator('#about').screenshot({path:out+'/'+label+'-'+width+'-about.png',animations:'disabled'});
+           // Materialize preceding auto-content sections so document offsets settle.
+           for(const section of ['#about','#session','#events','#join']){
+             await revealSection(p,section,section+' h2');
+           }
+           await p.locator('#join h2').scrollIntoViewIfNeeded();
+           await p.waitForFunction(()=>{const e=document.querySelector('#join h2'),r=e.getBoundingClientRect();return e.checkVisibility({contentVisibilityAuto:true})&&r.top>=0&&r.bottom<=innerHeight;});
+           await p.screenshot({path:out+'/'+label+'-'+width+'-join-top.png',animations:'disabled'});
+           await p.locator('.community-cta').scrollIntoViewIfNeeded();
+           await p.waitForFunction(()=>{const e=document.querySelector('.community-cta'),r=e.getBoundingClientRect();return e.checkVisibility({contentVisibilityAuto:true})&&r.top>=0&&r.bottom<=innerHeight;});
+           await p.screenshot({path:out+'/'+label+'-'+width+'-join-bottom.png',animations:'disabled'});
+           await revealSection(p,'#join','#join h2');
            await p.locator('#join').screenshot({path:out+'/'+label+'-'+width+'-join.png',animations:'disabled'});
          }
        }
