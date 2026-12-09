@@ -9,7 +9,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      R25_REVIEW: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/dancer-r25' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R25_REVIEW: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/dancer-r25' || github.head_ref == 'review/bb-seo-r27') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R27_SEO: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/bb-seo-r27' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
     steps:
       - uses: actions/checkout@v4
       - name: Test verified publishing policy without deployment
@@ -293,6 +294,11 @@ jobs:
           python3 scripts/adopt_r26_performance.py release
           cp release/index.html release/layered-release-manifest.json .
           cp release/assets/*r25.webp assets/
+      - name: Apply exact director-approved R27 SEO delta after R26 verification
+        if: env.R27_SEO == 'true'
+        run: |
+          python3 scripts/adopt_r27_seo.py release
+          cp release/index.html release/layered-release-manifest.json .
       - run: npm install --no-save playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: |
@@ -790,7 +796,13 @@ jobs:
               if(r26&&width<=760)await reveal(page,'#join','#join .join-intro p');
               assert.equal(await page.locator('#join .join-intro p').count(),2);
               assert.match(await page.locator('#join .join-intro').innerText(),/このサイトや公式SNS/);
-              assert.match(await page.locator('#join .join-intro').innerText(),/聴くだけの参加も歓迎/);
+              if(process.env.R27_SEO==='true'){
+                assert.match(await page.locator('#join .join-intro').innerText(),/どんな楽器でも、初めての方でも歓迎です。演奏せず、音楽を聴くだけの参加もどうぞ。/);
+                assert.equal(await page.title(),'Banna Beag | 名古屋のアイリッシュ音楽サークル・セッション');
+                assert.equal(await page.locator('#bb-review-consent').count(),0);
+              }else{
+                assert.match(await page.locator('#join .join-intro').innerText(),/聴くだけの参加も歓迎/);
+              }
               assert.match(await page.locator('#join .line-optional').innerText(),/必須ではありません/);
               assert.equal(await page.locator('#contact,.organizer-guide,.request-details,.organizer-footer').count(),0);
               assert.equal(await page.locator('#join .social-contact-note').count(),1);
@@ -980,6 +992,9 @@ jobs:
               assert.equal(await introPhrase.locator('..').innerText(),'セッションやイベントでのひとこま。');
               assert.match(await page.locator('#gallery .art-note').innerText(),/活動写真をもとに/);
               if(r26&&width<=760)await reveal(page,'#session','#session .session-visual figcaption');
+              if(process.env.R27_SEO==='true'){
+                assert.match(await page.locator('#session .columns').innerText(),/ギターが何本集まっても/);
+              }
               assert.match(await page.locator('#session .session-visual figcaption').innerText(),/2024\.05\.07・セッション映像より/);
               await page.locator('#session .session-visual img').evaluate(i=>{i.loading='eager';return i.decode()});
               assert.equal(await page.locator('#session .session-visual img').count(),1);
@@ -1112,10 +1127,14 @@ jobs:
           assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
           print('DANCER_R02_APPROVED_RELEASE_MATCH: all 101 reviewed non-manifest files exact; R04 originals protected')
           PY
-      - name: Reverify exact approved R26 release after browser tests
+      - name: Reverify exact approved R26 or R27 release after browser tests
         if: env.R25_REVIEW == 'true'
         run: |
-          python3 scripts/adopt_r26_performance.py release --verify
+          if [[ "$R27_SEO" == 'true' ]]; then
+            python3 scripts/adopt_r27_seo.py release --verify
+          else
+            python3 scripts/adopt_r26_performance.py release --verify
+          fi
           cmp index.html release/index.html
           cmp layered-release-manifest.json release/layered-release-manifest.json
           for file in review-inputs/*r25.webp; do cmp "assets/${file##*/}" "release/assets/${file##*/}"; done
