@@ -1,0 +1,75 @@
+name: R29 top session review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/review_r29_top.py'
+      - 'scripts/qa_r29_top.cjs'
+      - '.github/workflows/r29-top-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.head_ref == 'review/curragh-top-r29' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          run-id: 48233683522
+          github-token: ${{ github.token }}
+          path: monthly-work/baseline
+      - name: Generate isolated candidate and verify exact SHA pins
+        run: |
+          mkdir -p monthly-work/evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          r=Path('monthly-work/baseline')
+          with zipfile.ZipFile('monthly-work/baseline.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(r.rglob('*')):
+                  if p.is_file():z.write(p,p.relative_to(r).as_posix())
+          PY
+          python3 scripts/review_r29_top.py monthly-work/baseline.zip monthly-work/candidate | tee monthly-work/evidence/generator.json
+          cd monthly-work/candidate
+          printf '%s\n' '746df3bc4dc3ec74fd565525ac33656b142cccef2c7c1f9488b5103f06ccf614  index.html' '42ee896840f2bad99a11a5dc2e73926c17e8024a447af69dcc0d5c87d1015728  SHA256SUMS.txt' | sha256sum -c -
+          sha256sum -c SHA256SUMS.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Responsive and JST boundary checks
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory monthly-work > monthly-work/evidence/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/candidate/ -o /dev/null && break; sleep 1; done
+          node scripts/qa_r29_top.cjs
+      - name: Verify candidate quality thresholds
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory monthly-work/candidate &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8766/ -o /dev/null && break; sleep 1; done
+          for i in 1 2 3; do
+            npx --yes lighthouse@12.6.0 http://127.0.0.1:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="monthly-work/evidence/lh-$i.json" --only-categories=performance,accessibility,best-practices,seo
+          done
+          python3 - <<'PY'
+          import json,statistics
+          from pathlib import Path
+          r=Path('monthly-work/evidence')
+          s=[{k:round(v['score']*100) for k,v in json.loads((r/f'lh-{i}.json').read_text())['categories'].items()} for i in (1,2,3)]
+          (r/'lighthouse-summary.json').write_text(json.dumps(s,indent=2))
+          assert statistics.median(x['performance'] for x in s)>=90
+          assert all(x[k]>=95 for x in s for k in ('accessibility','best-practices','seo'))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r29-top-evidence
+          path: monthly-work/evidence/
+          retention-days: 7
