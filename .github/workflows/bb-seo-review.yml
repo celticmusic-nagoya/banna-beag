@@ -7,6 +7,9 @@ on:
       - 'scripts/qa_bb_seo02.cjs'
       - 'scripts/bb_analytics_core.cjs'
       - 'scripts/test_bb_analytics_core.cjs'
+      - 'scripts/bb_consent_review.js'
+      - 'scripts/build_bb_consent_review.py'
+      - 'scripts/qa_bb_consent_review.cjs'
       - '.github/workflows/bb-seo-review.yml'
 permissions:
   contents: read
@@ -69,6 +72,13 @@ jobs:
           trap 'kill $!' EXIT
           for i in {1..20}; do curl -fsS http://127.0.0.1:8765/candidate/ -o /dev/null && break; sleep 1; done
           node scripts/qa_bb_seo02.cjs
+      - name: Separate consent UI prototype test (no network transport)
+        run: |
+          python3 scripts/build_bb_consent_review.py
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory seo-work > seo-work/evidence/consent-server.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/consent-prototype/ -o /dev/null && break; sleep 1; done
+          node scripts/qa_bb_consent_review.cjs
       - name: Three cold mobile Lighthouse samples on candidate
         run: |
           python3 -m http.server 8766 --bind 127.0.0.1 --directory seo-work/candidate > seo-work/evidence/lighthouse-server.log 2>&1 &
