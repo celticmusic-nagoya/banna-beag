@@ -1,0 +1,52 @@
+"""BB-SEO-01: offline review only; never modifies the approved release."""
+import hashlib
+import json
+import sys
+import zipfile
+from pathlib import Path
+
+BASE_SUMS = '57ab69d17297d54038bb75ccd2616c682f4d08849a1c5855c8a914fe0948e82c'
+BASE_INDEX = '4e4d4e473526d1066c7515d9c3a2088935417ffb20cf8488471ffea43863592c'
+TITLE = 'Banna Beag | 名古屋のアイリッシュ音楽サークル・セッション'
+DESCRIPTION = 'Banna Beagは名古屋のアイリッシュ音楽コミュニティ。楽器を持ち寄るセッションやイベント出演を通じてアイルランドの伝統音楽を楽しんでいます。初心者も聴くだけの参加も歓迎です。'
+CHANGES = (
+    ('Banna Beag | 名古屋のアイリッシュ音楽コミュニティ', TITLE, 2),
+    ('名古屋のアイリッシュ音楽コミュニティ Banna Beag。セッションやイベント出演を通じて、アイルランドの伝統音楽を楽しんでいます。', DESCRIPTION, 1),
+    ('<p class="village-lead">アイリッシュ音楽を、名古屋で。</p>', '<p class="village-lead">名古屋のアイリッシュ音楽コミュニティ</p>', 1),
+    ('楽器を持ち寄り、みんなで曲を演奏する。それがアイリッシュセッションです。', '楽器を持ち寄り、みんなで曲を演奏する。それがアイリッシュセッションです。名古屋で一緒にアイルランドの伝統音楽を楽しみませんか。', 1),
+)
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+def main():
+    source, target = map(Path, sys.argv[1:3])
+    if target.exists():
+        raise SystemExit('Review output must not already exist')
+    with zipfile.ZipFile(source) as z:
+        assert z.testzip() is None
+        sums = z.read('SHA256SUMS.txt')
+        assert sha(sums) == BASE_SUMS
+        checks = dict((n, d) for d, n in (l.split('  ', 1) for l in sums.decode().splitlines()))
+        assert len(checks) == 106 and checks['index.html'] == BASE_INDEX
+        assert set(z.namelist()) == set(checks) | {'SHA256SUMS.txt'}
+        data = {n: z.read(n) for n in checks}
+        assert all(sha(data[n]) == d for n, d in checks.items())
+    h = data['index.html'].decode()
+    for old, new, count in CHANGES:
+        assert h.count(old) == count, old
+        h = h.replace(old, new)
+    data['index.html'] = h.encode()
+    assert all(sha(data[n]) == d for n, d in checks.items() if n != 'index.html')
+    target.mkdir(parents=True)
+    for name, content in data.items():
+        p = target / name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(content)
+    # Candidate only. Approved manifest remains untouched; never eligible for release.
+    new_sums = ''.join(f'{sha(data[n])}  {n}\n' for n in checks).encode()
+    (target / 'SHA256SUMS.txt').write_bytes(new_sums)
+    print(json.dumps({'status':'review-only','base_sums_sha256':BASE_SUMS,'candidate_sums_sha256':sha(new_sums),'candidate_index_sha256':sha(data['index.html']),'unchanged_files':105,'changed_files':['index.html','SHA256SUMS.txt'],'analytics':'not configured','publication':'prohibited'}, ensure_ascii=False, indent=2))
+
+if __name__ == '__main__':
+    main()
