@@ -9,9 +9,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      R25_REVIEW: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/dancer-r25' || github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
-      R27_SEO: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
-      R28_MONTHLY: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/adopt-curragh-r28' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R25_REVIEW: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/dancer-r25' || github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R27_SEO: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R28_MONTHLY: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R29_TOP: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/adopt-curragh-r29' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
     steps:
       - uses: actions/checkout@v4
       - name: Test verified publishing policy without deployment
@@ -305,6 +306,11 @@ jobs:
         run: |
           python3 scripts/adopt_r28_monthly.py release
           cp release/index.html release/layered-release-manifest.json .
+      - name: Apply exact director-approved R29 top notice after R28 verification
+        if: env.R29_TOP == 'true'
+        run: |
+          python3 scripts/adopt_r29_top.py release
+          cp release/index.html release/layered-release-manifest.json .
       - run: npm install --no-save playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: |
@@ -348,6 +354,14 @@ jobs:
               assert.equal(await page.locator('.event-venue').count(),3);
               assert.equal(await page.locator('.next-event strong').textContent(),'12.06');
               assert.equal(await page.locator('.next-event a').getAttribute('href'),'#tsukurite-circus');
+              if(process.env.R29_TOP==='true'){
+                const topNotice=page.locator('.monthly-top');
+                assert.equal(await topNotice.count(),1);
+                assert.match(await topNotice.textContent(),/毎月第2水曜日 19:00〜21:00/);
+                assert.equal(await topNotice.locator('a').getAttribute('href'),'#curragh-monthly');
+                assert(await topNotice.evaluate(e=>{const r=e.getBoundingClientRect(),a=e.previousElementSibling.getBoundingClientRect(),s=document.querySelector('.village-scene').getBoundingClientRect();return r.top>=a.bottom-1&&r.bottom<=s.top+1&&r.left>=-1&&r.right<=innerWidth+1&&e.scrollWidth<=e.clientWidth+1}));
+                assert(await topNotice.locator('a').evaluate(e=>e.getBoundingClientRect().height>=44));
+              }
               assert(await page.locator('.next-event').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.village-scene').getBoundingClientRect().top),'Next appearance needs to be visible before the hero artwork');
               if(r26&&width<=760)await reveal(page,'#events','#tsukurite-circus .market-title-edition');
               if(process.env.R28_MONTHLY==='true'){
@@ -1075,6 +1089,7 @@ jobs:
               await calendarPage.evaluate(()=>dispatchEvent(new Event('pageshow')));
               assert.equal(await calendarPage.locator('.next-event').getAttribute('data-event-state'),id);
               assert.equal(await calendarPage.locator('.next-event .eyebrow').innerText(),label);
+              if(process.env.R29_TOP==='true')assert(await calendarPage.locator('.monthly-top').isVisible());
               assert.deepEqual(await calendarPage.locator('#past-events > article,#past-events > .event-feature').evaluateAll(ns=>ns.map(n=>n.id)),past);
               if(r26)await reveal(calendarPage,'#events','#events h2');
               assert.equal(await calendarPage.locator('.event-ended:visible').count(),ended);
@@ -1090,6 +1105,7 @@ jobs:
                 await calendarPage.clock.setFixedTime(new Date(instant));
                 await calendarPage.evaluate(()=>dispatchEvent(new Event('pageshow')));
                 assert.equal(await calendarPage.locator('#curragh-confirmed-date').evaluate(e=>e.hidden),hidden);
+                if(process.env.R29_TOP==='true')assert.equal(await calendarPage.locator('#curragh-top-date').evaluate(e=>e.hidden),hidden);
                 assert.equal(await calendarPage.locator('#curragh-monthly').evaluate(e=>e.parentElement.id),'events');
                 assert.equal(await calendarPage.locator('.next-event').getAttribute('data-event-state'),'meieki-1224');
               }
@@ -1157,10 +1173,12 @@ jobs:
           assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
           print('DANCER_R02_APPROVED_RELEASE_MATCH: all 101 reviewed non-manifest files exact; R04 originals protected')
           PY
-      - name: Reverify exact approved R26, R27 or R28 release after browser tests
+      - name: Reverify exact approved R26–R29 release after browser tests
         if: env.R25_REVIEW == 'true'
         run: |
-          if [[ "$R28_MONTHLY" == 'true' ]]; then
+          if [[ "$R29_TOP" == 'true' ]]; then
+            python3 scripts/adopt_r29_top.py release --verify
+          elif [[ "$R28_MONTHLY" == 'true' ]]; then
             python3 scripts/adopt_r28_monthly.py release --verify
           elif [[ "$R27_SEO" == 'true' ]]; then
             python3 scripts/adopt_r27_seo.py release --verify
