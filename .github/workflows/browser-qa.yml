@@ -9,8 +9,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      R25_REVIEW: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/dancer-r25' || github.head_ref == 'review/bb-seo-r27') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
-      R27_SEO: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/bb-seo-r27' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R25_REVIEW: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/dancer-r25' || github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R27_SEO: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R28_MONTHLY: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/adopt-curragh-r28' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
     steps:
       - uses: actions/checkout@v4
       - name: Test verified publishing policy without deployment
@@ -299,6 +300,11 @@ jobs:
         run: |
           python3 scripts/adopt_r27_seo.py release
           cp release/index.html release/layered-release-manifest.json .
+      - name: Apply exact director-approved R28 monthly notice after R27 verification
+        if: env.R28_MONTHLY == 'true'
+        run: |
+          python3 scripts/adopt_r28_monthly.py release
+          cp release/index.html release/layered-release-manifest.json .
       - run: npm install --no-save playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: |
@@ -344,6 +350,15 @@ jobs:
               assert.equal(await page.locator('.next-event a').getAttribute('href'),'#tsukurite-circus');
               assert(await page.locator('.next-event').evaluate(e=>e.getBoundingClientRect().bottom<=document.querySelector('.village-scene').getBoundingClientRect().top),'Next appearance needs to be visible before the hero artwork');
               if(r26&&width<=760)await reveal(page,'#events','#tsukurite-circus .market-title-edition');
+              if(process.env.R28_MONTHLY==='true'){
+                const monthly=page.locator('#curragh-monthly');
+                assert.equal(await monthly.count(),1);
+                assert.match(await monthly.textContent(),/毎月第2水曜日 19:00〜21:00/);
+                assert.equal(await monthly.locator('a').count(),2);
+                assert.deepEqual(await monthly.locator('a').evaluateAll(ns=>ns.map(n=>n.getAttribute('href'))),['https://maps.app.goo.gl/1pcu7BqHrbAmijGT6?g_st=ac','https://www.instagram.com/the_curragh_irishpub?knvt=Ym9pZWMyZ2p3ajEz']);
+                assert(await monthly.locator('a').evaluateAll(ns=>ns.every(n=>n.getBoundingClientRect().height>=44)));
+                assert(await monthly.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+              }
               const market=page.locator('#tsukurite-circus');
               assert.equal(await market.count(),1);
               assert.equal(await market.locator('time').getAttribute('datetime'),'2026-12-06');
@@ -941,7 +956,13 @@ jobs:
               }
               assert(await page.evaluate(async()=>{const i=new Image();i.src='assets/hero-session-mobile.webp';await i.decode();return i.naturalWidth>0}));
               for(const id of ['about','session','events','join'])assert.equal(await page.locator('#'+id).count(),1);
-              assert.equal(await page.locator('time').count(),3);
+              assert.equal(await page.locator('time:not(#curragh-monthly time)').count(),3);
+              if(process.env.R28_MONTHLY==='true'){
+                assert.equal(await page.locator('time').count(),4);
+                assert.equal(await page.locator('#curragh-monthly time').getAttribute('datetime'),'2026-12-09T19:00:00+09:00');
+              }else{
+                assert.equal(await page.locator('time').count(),3);
+              }
               const line=page.locator('#join .community-cta');
               assert.equal(await line.count(),1);
               assert.equal(await line.getAttribute('href'),'https://line.me/ti/g2/w4f70aZwdCtmUFRIo81Z3ZS6LD4WxnLw9zzJ0Q?utm_source=invitation&utm_medium=link_copy&utm_campaign=default');
@@ -1064,6 +1085,15 @@ jobs:
             await at('2026-12-06T15:29:59+09:00','market-1206',[],0,'本日の出演');
             await at('2026-12-06T15:30:00+09:00','meieki-1224',['tsukurite-circus'],1,'次回出演');
             assert.equal(await calendarPage.locator('.next-event a').getAttribute('href'),'#meieki-christmas');
+            if(process.env.R28_MONTHLY==='true'){
+              for(const [instant,hidden] of [['2026-12-09T20:59:59+09:00',false],['2026-12-09T21:00:00+09:00',true]]){
+                await calendarPage.clock.setFixedTime(new Date(instant));
+                await calendarPage.evaluate(()=>dispatchEvent(new Event('pageshow')));
+                assert.equal(await calendarPage.locator('#curragh-confirmed-date').evaluate(e=>e.hidden),hidden);
+                assert.equal(await calendarPage.locator('#curragh-monthly').evaluate(e=>e.parentElement.id),'events');
+                assert.equal(await calendarPage.locator('.next-event').getAttribute('data-event-state'),'meieki-1224');
+              }
+            }
             await at('2026-12-24T18:40:00+09:00','meieki-1225',['tsukurite-circus'],2,'次回出演');
             await at('2026-12-25T19:00:00+09:00','none',['meieki-christmas','tsukurite-circus'],3,'出演情報');
             await calendarPage.locator('#events').scrollIntoViewIfNeeded();
@@ -1127,10 +1157,12 @@ jobs:
           assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
           print('DANCER_R02_APPROVED_RELEASE_MATCH: all 101 reviewed non-manifest files exact; R04 originals protected')
           PY
-      - name: Reverify exact approved R26 or R27 release after browser tests
+      - name: Reverify exact approved R26, R27 or R28 release after browser tests
         if: env.R25_REVIEW == 'true'
         run: |
-          if [[ "$R27_SEO" == 'true' ]]; then
+          if [[ "$R28_MONTHLY" == 'true' ]]; then
+            python3 scripts/adopt_r28_monthly.py release --verify
+          elif [[ "$R27_SEO" == 'true' ]]; then
             python3 scripts/adopt_r27_seo.py release --verify
           else
             python3 scripts/adopt_r26_performance.py release --verify

@@ -25,7 +25,7 @@ def verify(r, record):
 
 def main():
     event=os.environ.get('GITHUB_EVENT_NAME')
-    review=event=='pull_request' and os.environ.get('GITHUB_HEAD_REF') in ('review/dancer-r25','review/bb-seo-r27') and os.environ.get('GITHUB_BASE_REF')=='main'
+    review=event=='pull_request' and os.environ.get('GITHUB_HEAD_REF') in ('review/dancer-r25','review/bb-seo-r27','review/adopt-curragh-r28') and os.environ.get('GITHUB_BASE_REF')=='main'
     main=event in ('push','workflow_dispatch') and os.environ.get('GITHUB_REF')=='refs/heads/main'
     assert review or main, 'R26 unauthorized build context'
     record=adoption();r=Path(sys.argv[1]) if len(sys.argv)>1 else Path('release')
