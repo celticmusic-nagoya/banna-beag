@@ -9,10 +9,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      R25_REVIEW: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/dancer-r25' || github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
-      R27_SEO: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
-      R28_MONTHLY: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
-      R29_TOP: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/adopt-curragh-r29' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R25_REVIEW: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/dancer-r25' || github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29' || github.head_ref == 'review/gsc-verification-r30') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R27_SEO: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/bb-seo-r27' || github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29' || github.head_ref == 'review/gsc-verification-r30') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R28_MONTHLY: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/adopt-curragh-r28' || github.head_ref == 'review/adopt-curragh-r29' || github.head_ref == 'review/gsc-verification-r30') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R29_TOP: ${{ (github.event_name == 'pull_request' && (github.head_ref == 'review/adopt-curragh-r29' || github.head_ref == 'review/gsc-verification-r30') && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
+      R30_GSC: ${{ (github.event_name == 'pull_request' && github.head_ref == 'review/gsc-verification-r30' && github.base_ref == 'main' && github.event.pull_request.head.repo.full_name == github.repository) || ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main') }}
     steps:
       - uses: actions/checkout@v4
       - name: Test verified publishing policy without deployment
@@ -311,6 +312,18 @@ jobs:
         run: |
           python3 scripts/adopt_r29_top.py release
           cp release/index.html release/layered-release-manifest.json .
+      - name: Add exact owner-supplied Search Console verification file
+        if: env.R30_GSC == 'true'
+        run: |
+          python3 scripts/adopt_r30_gsc.py release
+          python3 -m http.server 8767 --bind 127.0.0.1 --directory release &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          for attempt in $(seq 1 10); do
+            if curl --fail --silent --show-error http://127.0.0.1:8767/google11aaecb3243f66ec.html -o /tmp/bb-gsc-check.html; then break; fi
+            sleep 1
+          done
+          cmp release/google11aaecb3243f66ec.html /tmp/bb-gsc-check.html
       - run: npm install --no-save playwright@1.51.1
       - run: npx playwright install --with-deps chromium
       - run: |
@@ -1173,10 +1186,12 @@ jobs:
           assert hashlib.sha256(content.encode()).hexdigest()==approval['release_without_manifest_sha256']
           print('DANCER_R02_APPROVED_RELEASE_MATCH: all 101 reviewed non-manifest files exact; R04 originals protected')
           PY
-      - name: Reverify exact approved R26–R29 release after browser tests
+      - name: Reverify exact release lineage through R30 GSC after browser tests
         if: env.R25_REVIEW == 'true'
         run: |
-          if [[ "$R29_TOP" == 'true' ]]; then
+          if [[ "$R30_GSC" == 'true' ]]; then
+            python3 scripts/adopt_r30_gsc.py release --verify
+          elif [[ "$R29_TOP" == 'true' ]]; then
             python3 scripts/adopt_r29_top.py release --verify
           elif [[ "$R28_MONTHLY" == 'true' ]]; then
             python3 scripts/adopt_r28_monthly.py release --verify
