@@ -96,10 +96,10 @@ jobs:
           cd release
           sha256sum -c SHA256SUMS.txt
           test -s index.html
-      - name: Verify exact director-approved R29 top release before deployment
+      - name: Verify exact R30 GSC release before deployment
         run: |
           cd release
-          printf '%s\n' 'e6cf6eefba3509588b37c3daef65dea1a83210c867830743f3740f8c6739025b  SHA256SUMS.txt' '321ffb96c17cc0a5b6effaba1ecb99b5e034e19fda6e3c6675c268bc949c0ef8  layered-release-manifest.json' '746df3bc4dc3ec74fd565525ac33656b142cccef2c7c1f9488b5103f06ccf614  index.html' | sha256sum -c -
+          printf '%s\n' 'cb463bedf7ee166961d0a80fb3e4cfab8ce7c1c275dea446214b30b62f075e4c  SHA256SUMS.txt' '48060fdbbf80cc8805c67284be490842d7fa17e86829ff02d689aeaf48d84c2b  google11aaecb3243f66ec.html' '321ffb96c17cc0a5b6effaba1ecb99b5e034e19fda6e3c6675c268bc949c0ef8  layered-release-manifest.json' '746df3bc4dc3ec74fd565525ac33656b142cccef2c7c1f9488b5103f06ccf614  index.html' | sha256sum -c -
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
@@ -140,7 +140,7 @@ jobs:
           set -euo pipefail
           test -n "$SITE"
           mkdir -p public-check
-          for file in index.html layered-release-manifest.json assets/og-banna-beag-v22.jpg assets/village-background.webp assets/village-background-v14.webp assets/village-background-v16.webp assets/village-poster-v16.webp assets/village-poster-small-v16.webp assets/village-flock-look-v16.webp assets/village-flock-graze-v16.webp assets/village-flock-stand-v16.webp assets/village-background-small.webp assets/village-poster.webp assets/village-poster-small.webp assets/village-portrait-poster.webp assets/village-portrait-background.webp assets/village-portrait-shadows.webp assets/village-portrait-rear.webp assets/village-portrait-mid.webp assets/village-portrait-front.webp assets/village-portrait-props.webp assets/village-portrait-flame.webp assets/village-lantern-flame.webp assets/village-furniture-shadows.webp assets/village-furniture-rear.webp assets/village-furniture-mid.webp assets/village-furniture-front.webp assets/village-furniture-props.webp assets/village-character-clap.webp assets/village-character-dancer.webp assets/village-character-dancer-v18.webp assets/village-still-dancer.webp assets/village-character-whistle.webp assets/village-still-whistle.webp assets/village-character-flute.webp assets/village-still-flute.webp assets/village-character-harp.webp assets/village-still-harp.webp assets/village-bird.webp assets/village-bird-still.webp assets/village-bird-flight-v15.webp assets/village-bird-flight-offset-v15.webp assets/village-furniture-rear-v15.webp assets/village-furniture-chair-front-v15.webp assets/village-portrait-rear-v15.webp assets/village-portrait-chair-front-v15.webp assets/village-sheep.webp assets/village-sheep-still.webp assets/village-sheep-grazing-v14.webp assets/village-fairy-dance.webp assets/curragh-session-1080.webp assets/hero-session-mobile.webp assets/hero-session-mobile-v25-720.webp assets/village-character-bodhran-r04.webp assets/village-character-fiddle-r04.webp assets/village-portrait-poster-r04.webp assets/village-portrait-shadows-r04.webp assets/village-poster-r04.webp assets/village-still-bodhran-r04.webp assets/village-still-fiddle-r04.webp assets/village-character-dancer-r02.webp assets/village-character-dancer-r25.webp assets/village-still-dancer-r25.webp assets/village-dancer-poster-patch-r25.webp assets/village-portrait-dancer-poster-patch-r25.webp; do
+          for file in index.html layered-release-manifest.json robots.txt sitemap.xml google11aaecb3243f66ec.html assets/og-banna-beag-v22.jpg assets/village-background.webp assets/village-background-v14.webp assets/village-background-v16.webp assets/village-poster-v16.webp assets/village-poster-small-v16.webp assets/village-flock-look-v16.webp assets/village-flock-graze-v16.webp assets/village-flock-stand-v16.webp assets/village-background-small.webp assets/village-poster.webp assets/village-poster-small.webp assets/village-portrait-poster.webp assets/village-portrait-background.webp assets/village-portrait-shadows.webp assets/village-portrait-rear.webp assets/village-portrait-mid.webp assets/village-portrait-front.webp assets/village-portrait-props.webp assets/village-portrait-flame.webp assets/village-lantern-flame.webp assets/village-furniture-shadows.webp assets/village-furniture-rear.webp assets/village-furniture-mid.webp assets/village-furniture-front.webp assets/village-furniture-props.webp assets/village-character-clap.webp assets/village-character-dancer.webp assets/village-character-dancer-v18.webp assets/village-still-dancer.webp assets/village-character-whistle.webp assets/village-still-whistle.webp assets/village-character-flute.webp assets/village-still-flute.webp assets/village-character-harp.webp assets/village-still-harp.webp assets/village-bird.webp assets/village-bird-still.webp assets/village-bird-flight-v15.webp assets/village-bird-flight-offset-v15.webp assets/village-furniture-rear-v15.webp assets/village-furniture-chair-front-v15.webp assets/village-portrait-rear-v15.webp assets/village-portrait-chair-front-v15.webp assets/village-sheep.webp assets/village-sheep-still.webp assets/village-sheep-grazing-v14.webp assets/village-fairy-dance.webp assets/curragh-session-1080.webp assets/hero-session-mobile.webp assets/hero-session-mobile-v25-720.webp assets/village-character-bodhran-r04.webp assets/village-character-fiddle-r04.webp assets/village-portrait-poster-r04.webp assets/village-portrait-shadows-r04.webp assets/village-poster-r04.webp assets/village-still-bodhran-r04.webp assets/village-still-fiddle-r04.webp assets/village-character-dancer-r02.webp assets/village-character-dancer-r25.webp assets/village-still-dancer-r25.webp assets/village-dancer-poster-patch-r25.webp assets/village-portrait-dancer-poster-patch-r25.webp; do
             mkdir -p "public-check/$(dirname "$file")"
             matched=0
             for attempt in $(seq 1 12); do
@@ -152,3 +152,12 @@ jobs:
             test "$matched" = 1
           done
           grep -q '<style data-release-css>' public-check/index.html
+          # Google verifies the exact unqualified URL, not only our cache-busting release URL.
+          matched=0
+          for attempt in $(seq 1 12); do
+            if curl --fail --silent --show-error --location --max-time 20 "${SITE%/}/google11aaecb3243f66ec.html" -o public-check/gsc-exact-url.html && cmp -s "release/google11aaecb3243f66ec.html" public-check/gsc-exact-url.html; then
+              echo "GSC EXACT URL BYTE MATCH: google11aaecb3243f66ec.html"; matched=1; break
+            fi
+            sleep 5
+          done
+          test "$matched" = 1
