@@ -1,0 +1,106 @@
+name: R31 SEO metadata review
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/review_r31_seo.py'
+      - 'scripts/qa_r31_seo.cjs'
+      - '.github/workflows/r31-seo-review.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    if: github.head_ref == 'review/seo-r31' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-candidate
+          run-id: 48439202585
+          github-token: ${{ github.token }}
+          path: seo-work/baseline
+      - name: Reproduce pinned metadata-only candidate
+        run: |
+          mkdir -p seo-work/evidence
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          root=Path('seo-work/baseline')
+          with zipfile.ZipFile('seo-work/base.zip','w',zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(root.rglob('*')):
+                  if p.is_file():z.write(p,p.relative_to(root).as_posix())
+          PY
+          python3 scripts/review_r31_seo.py seo-work/base.zip seo-work/candidate | tee seo-work/evidence/generator.json
+          cd seo-work/candidate
+          sha256sum -c SHA256SUMS.txt
+      - name: Read-only public crawl diagnostics, not Googlebot
+        run: |
+          mkdir -p seo-work/evidence/http
+          cd seo-work/evidence/http
+          root=https://celticmusic-nagoya.github.io
+          for item in root-robots project-robots sitemap homepage verification; do
+            case "$item" in
+              root-robots) url="$root/robots.txt";;
+              project-robots) url="$root/banna-beag/robots.txt";;
+              sitemap) url="$root/banna-beag/sitemap.xml";;
+              homepage) url="$root/banna-beag/";;
+              verification) url="$root/banna-beag/google11aaecb3243f66ec.html";;
+            esac
+            printf '%s ' "$item" >> status.txt
+            curl --silent --show-error --location --max-time 30 --dump-header "$item.headers" --output "$item.body" --write-out '%{http_code} %{content_type} %{url_effective}\n' "$url" >> status.txt || echo "transport failure" >> status.txt
+          done
+          cat status.txt
+          python3 - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          base=Path('../../baseline')
+          result={}
+          for label,name in [('project-robots','robots.txt'),('sitemap','sitemap.xml'),('homepage','index.html'),('verification','google11aaecb3243f66ec.html')]:
+              p=Path(label+'.body');result[label]={'matches_R30':p.is_file() and p.read_bytes()==(base/name).read_bytes()}
+          p=Path('sitemap.body')
+          if p.is_file():
+              try:result['sitemap']['locs']=[n.text for n in ET.fromstring(p.read_bytes()).findall('.//{http://www.sitemaps.org/schemas/sitemap/0.9}loc')]
+              except ET.ParseError:result['sitemap']['xml_error']=True
+          Path('comparison.json').write_text(json.dumps(result,indent=2))
+          print(json.dumps(result))
+          PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - name: Candidate browser smoke
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 --directory seo-work > seo-work/evidence/server.log 2>&1 &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8765/candidate/ -o /dev/null && break; sleep 1; done
+          node scripts/qa_r31_seo.cjs
+      - name: Candidate quality thresholds
+        run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 --directory seo-work/candidate &
+          trap 'kill $!' EXIT
+          for i in {1..20}; do curl -fsS http://127.0.0.1:8766/ -o /dev/null && break; sleep 1; done
+          for i in 1 2 3; do
+            npx --yes lighthouse@12.6.0 http://127.0.0.1:8766/ --chrome-flags="--headless --no-sandbox" --output=json --output-path="seo-work/evidence/lh-$i.json" --only-categories=performance,accessibility,best-practices,seo
+          done
+          python3 - <<'PY'
+          import json,statistics
+          from pathlib import Path
+          r=Path('seo-work/evidence')
+          s=[{k:round(v['score']*100) for k,v in json.loads((r/f'lh-{i}.json').read_text())['categories'].items()} for i in (1,2,3)]
+          (r/'lighthouse-summary.json').write_text(json.dumps(s,indent=2))
+          assert statistics.median(x['performance'] for x in s)>=90
+          assert all(x[k]>=95 for x in s for k in ('accessibility','best-practices','seo'))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: r31-seo-evidence
+          path: seo-work/evidence/
+          retention-days: 7
